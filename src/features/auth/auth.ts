@@ -60,13 +60,18 @@ export async function authenticateStaffCredentials(
 }
 
 /**
- * Retrieves the currently authenticated staff user from the session cookie,
- * or `null` if unauthenticated, expired, revoked, or inactive.
+ * Retrieves the currently authenticated staff user from the session cookie
+ * (or an explicit raw token when supplied by a Route Handler), or `null` if
+ * unauthenticated, expired, revoked, or inactive.
  */
 export async function getCurrentUser(
   prismaClient: PrismaClient = getPrismaClient(),
+  rawTokenOverride?: string | null,
 ): Promise<AuthenticatedStaffUser | null> {
-  const rawToken = await getSessionTokenFromCookies();
+  const rawToken =
+    rawTokenOverride !== undefined
+      ? rawTokenOverride
+      : await getSessionTokenFromCookies();
   if (!rawToken) {
     return null;
   }

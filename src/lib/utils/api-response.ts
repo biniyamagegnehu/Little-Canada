@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AppError, getErrorMessage } from "@/lib/errors/app-error";
+import { AppError } from "@/lib/errors/app-error";
 import { formatZodIssues } from "@/lib/validations/common";
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/api";
 
@@ -54,10 +54,6 @@ export function handleApiError(error: unknown): NextResponse<ApiErrorResponse> {
 
   console.error("[API Error]", error);
   return jsonError(
-    new AppError(
-      getErrorMessage(error, "Internal server error."),
-      "INTERNAL_ERROR",
-      500,
-    ),
+    new AppError("Internal server error.", "INTERNAL_ERROR", 500),
   );
 }

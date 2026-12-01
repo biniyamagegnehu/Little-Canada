@@ -12,6 +12,25 @@ export interface AuthenticatedStaffUser {
   isActive: boolean;
 }
 
+export interface SafeStaffUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+/**
+ * Strips internal fields so API responses expose only safe public staff attributes.
+ */
+export function toSafeStaffUser(user: AuthenticatedStaffUser): SafeStaffUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
+}
+
 /**
  * Returned only when creating a new session so the caller can set the HttpOnly cookie.
  * `rawToken` must never be returned in JSON API responses or logged.
