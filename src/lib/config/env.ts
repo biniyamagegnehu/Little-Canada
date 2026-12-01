@@ -40,6 +40,7 @@ const serverEnvSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   DATABASE_URL: optionalUrl("DATABASE_URL"),
+  DIRECT_URL: optionalUrl("DIRECT_URL"),
   AUTH_SECRET: z.preprocess(
     emptyToUndefined,
     z
@@ -90,6 +91,7 @@ function parseServerEnv(): ServerEnv {
   const result = serverEnvSchema.safeParse({
     NODE_ENV: process.env.NODE_ENV,
     DATABASE_URL: process.env.DATABASE_URL,
+    DIRECT_URL: process.env.DIRECT_URL,
     AUTH_SECRET: process.env.AUTH_SECRET,
     R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
@@ -120,4 +122,18 @@ export function getServerEnv(): ServerEnv {
     cachedServerEnv = parseServerEnv();
   }
   return cachedServerEnv;
+}
+
+/**
+ * Returns the validated runtime DATABASE_URL or throws a clear error if unset.
+ * Use only in server-side database code.
+ */
+export function getRequiredDatabaseUrl(): string {
+  const { DATABASE_URL } = getServerEnv();
+  if (!DATABASE_URL) {
+    throw new Error(
+      "DATABASE_URL is not configured. Set it in .env.local for local development or in your deployment environment.",
+    );
+  }
+  return DATABASE_URL;
 }
