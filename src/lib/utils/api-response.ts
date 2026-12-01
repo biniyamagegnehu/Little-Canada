@@ -1,0 +1,63 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { AppError, getErrorMessage } from "@/lib/errors/app-error";
+import { formatZodIssues } from "@/lib/validations/common";
+import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/api";
+
+/**
+ * Returns a consistent JSON success response from an API Route Handler.
+ */
+export function jsonSuccess<T>(
+  data: T,
+  status = 200,
+): NextResponse<ApiSuccessResponse<T>> {
+  return NextResponse.json({ success: true, data }, { status });
+}
+
+/**
+ * Returns a consistent JSON error response from an API Route Handler.
+ */
+export function jsonError(
+  error: AppError,
+): NextResponse<ApiErrorResponse> {
+  return NextResponse.json(
+    {
+      success: false,
+      error: {
+        code: error.code,
+        message: error.message,
+        ...(error.details ? { details: error.details } : {}),
+      },
+    },
+    { status: error.statusCode },
+  );
+}
+
+/**
+ * Converts any thrown error inside a Route Handler into a structured JSON error response.
+ */
+export function handleApiError(error: unknown): NextResponse<ApiErrorResponse> {
+  if (error instanceof AppError) {
+    return jsonError(error);
+  }
+
+  if (error instanceof z.ZodError) {
+    return jsonError(
+      new AppError(
+        "Request validation failed.",
+        "VALIDATION_ERROR",
+        400,
+        formatZodIssues(error),
+      ),
+    );
+  }
+
+  console.error("[API Error]", error);
+  return jsonError(
+    new AppError(
+      getErrorMessage(error, "Internal server error."),
+      "INTERNAL_ERROR",
+      500,
+    ),
+  );
+}
