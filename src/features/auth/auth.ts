@@ -1,0 +1,139 @@
+import "server-only";
+import type { PrismaClient } from "@/generated/prisma/client";
+import type { UserRole } from "@/generated/prisma/enums";
+import { AppError } from "@/lib/errors/app-error";
+import { getPrismaClient } from "@/lib/db/prisma";
+import { getSessionTokenFromCookies } from "@/features/auth/cookies";
+import { verifyPassword } from "@/features/auth/password";
+import { emailSchema } from "@/features/auth/schemas";
+import { validateStaffSession } from "@/features/auth/session";
+import type { AuthenticatedStaffUser } from "@/features/auth/types";
+
+const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password.";
+
+/**
+ * Authenticates staff credentials against the database.
+ * Always returns a generic error message for unknown emails, inactive users,
+ * or incorrect passwords to prevent account enumeration.
+ */
+export async function authenticateStaffCredentials(
+  emailInput: string,
+  plainTextPassword: string,
+  prismaClient: PrismaClient = getPrismaClient(),
+): Promise<AuthenticatedStaffUser> {
+  const parsedEmail = emailSchema.safeParse(emailInput);
+  if (!parsedEmail.success || !plainTextPassword) {
+    throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
+  }
+
+  const user = await prismaClient.user.findUnique({
+    where: { email: parsedEmail.data },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      passwordHash: true,
+      role: true,
+      isActive: true,
+    },
+  });
+
+  if (!user || !user.isActive) {
+    throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
+  }
+
+  const isPasswordValid = await verifyPassword(
+    user.passwordHash,
+    plainTextPassword,
+  );
+  if (!isPasswordValid) {
+    throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isActive: user.isActive,
+  };
+}
+
+/**
+ * Retrieves the currently authenticated staff user from the session cookie,
+ * or `null` if unauthenticated, expired, revoked, or inactive.
+ */
+export async function getCurrentUser(
+  prismaClient: PrismaClient = getPrismaClient(),
+): Promise<AuthenticatedStaffUser | null> {
+  const rawToken = await getSessionTokenFromCookies();
+  if (!rawToken) {
+    return null;
+  }
+
+  const validated = await validateStaffSession(rawToken, prismaClient);
+  return validated?.user ?? null;
+}
+
+/**
+ * Requires an authenticated staff user, throwing `UNAUTHORIZED` (401) otherwise.
+ */
+export async function requireAuth(
+  prismaClient: PrismaClient = getPrismaClient(),
+): Promise<AuthenticatedStaffUser> {
+  const user = await getCurrentUser(prismaClient);
+  if (!user) {
+    throw new AppError("Authentication required.", "UNAUTHORIZED", 401);
+  }
+  return user;
+}
+
+/**
+ * Checks whether a user holds one of the permitted roles.
+ */
+export function hasRole(
+  user: Pick<AuthenticatedStaffUser, "role">,
+  allowedRoles: readonly UserRole[],
+): boolean {
+  return allowedRoles.includes(user.role);
+}
+
+/**
+ * Requires an authenticated staff user whose database-backed role is in `allowedRoles`.
+ * Throws `UNAUTHORIZED` (401) if unauthenticated or `FORBIDDEN` (403) if unauthorized.
+ */
+export async function requireRole(
+  allowedRoles: readonly UserRole[],
+  prismaClient: PrismaClient = getPrismaClient(),
+): Promise<AuthenticatedStaffUser> {
+  const user = await requireAuth(prismaClient);
+  if (!hasRole(user, allowedRoles)) {
+    throw new AppError(
+      "You do not have permission to perform this action.",
+      "FORBIDDEN",
+      403,
+    );
+  }
+  return user;
+}
+
+/**
+ * Pure role assertion helper for server contexts where the authenticated user
+ * has already been loaded from the database.
+ */
+export function assertRole(
+  user: AuthenticatedStaffUser | null | undefined,
+  allowedRoles: readonly UserRole[],
+): AuthenticatedStaffUser {
+  if (!user) {
+    throw new AppError("Authentication required.", "UNAUTHORIZED", 401);
+  }
+  if (!hasRole(user, allowedRoles)) {
+    throw new AppError(
+      "You do not have permission to perform this action.",
+      "FORBIDDEN",
+      403,
+    );
+  }
+  return user;
+}
