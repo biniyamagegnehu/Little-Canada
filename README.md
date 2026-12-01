@@ -18,6 +18,7 @@ Little Canada enables café guests to scan a table QR code, browse the menu, and
 - **Language:** TypeScript `^5` (strict mode)
 - **UI Library:** React `19.3.0`
 - **Styling:** Tailwind CSS `4.3.3`
+- **Database & ORM:** PostgreSQL `18.6` + Prisma ORM `7.10.1` (`@prisma/adapter-pg` + `pg`)
 - **Validation:** Zod `^4.6.7`
 - **Linting:** ESLint `^9` (`eslint-config-next`)
 - **Package Manager:** npm
@@ -91,18 +92,29 @@ src/
 
 ### Variables
 
-| Variable | Scope | Required (Phase 0) | Description |
+| Variable | Scope | Required | Description |
 |---|---|---|---|
 | `NEXT_PUBLIC_APP_URL` | Public | Optional (defaults to `http://localhost:3000`) | Base URL of the application. |
-| `DATABASE_URL` | Server-only | Future (Phase 1+) | PostgreSQL connection string. |
-| `AUTH_SECRET` | Server-only | Future (Phase 1+) | Session signing secret (min 32 chars when set). |
-| `R2_ACCOUNT_ID` | Server-only | Future (Phase 1+) | Cloudflare R2 account ID for image storage. |
-| `R2_ACCESS_KEY_ID` | Server-only | Future (Phase 1+) | Cloudflare R2 access key ID. |
-| `R2_SECRET_ACCESS_KEY` | Server-only | Future (Phase 1+) | Cloudflare R2 secret access key. |
-| `R2_BUCKET_NAME` | Server-only | Future (Phase 1+) | Cloudflare R2 bucket name. |
-| `R2_PUBLIC_URL` | Server-only | Future (Phase 1+) | Public base URL for uploaded R2 assets. |
+| `DATABASE_URL` | Server-only | Required for DB queries | Runtime PostgreSQL connection URL (`localhost:5432/little_canada_dev` locally; Supabase Transaction Pooler `:6543?pgbouncer=true` in production). |
+| `DIRECT_URL` | Server-only | Required for Prisma CLI migrations | Direct/session PostgreSQL connection URL (`localhost:5432/little_canada_dev` locally; Supabase Direct/Session `:5432` in production). |
+| `AUTH_SECRET` | Server-only | Future (Phase 1.3+) | Session signing secret (min 32 chars when set). |
+| `R2_ACCOUNT_ID` | Server-only | Future (Phase 1.3+) | Cloudflare R2 account ID for image storage. |
+| `R2_ACCESS_KEY_ID` | Server-only | Future (Phase 1.3+) | Cloudflare R2 access key ID. |
+| `R2_SECRET_ACCESS_KEY` | Server-only | Future (Phase 1.3+) | Cloudflare R2 secret access key. |
+| `R2_BUCKET_NAME` | Server-only | Future (Phase 1.3+) | Cloudflare R2 bucket name. |
+| `R2_PUBLIC_URL` | Server-only | Future (Phase 1.3+) | Public base URL for uploaded R2 assets. |
 
-Environment variables are validated with Zod in `src/lib/config/env.ts` (`publicEnv` for browser-safe variables and `getServerEnv()` for server-only variables).
+Environment variables are validated with Zod in `src/lib/config/env.ts` (`publicEnv` for browser-safe variables and `getServerEnv()` / `getRequiredDatabaseUrl()` for server-only variables).
+
+### Local PostgreSQL & Prisma Setup
+
+1. Ensure your local PostgreSQL 18.6 server is running on `localhost:5432` and the `little_canada_dev` database + dedicated `little_canada_app` role exist.
+2. Add `DATABASE_URL` and `DIRECT_URL` to `.env.local` using your `little_canada_app` credentials.
+3. Generate the Prisma Client and verify connectivity:
+   ```bash
+   npm run db:generate
+   npm run db:test
+   ```
 
 ---
 
@@ -135,6 +147,13 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - **Start production server (after building):**
   ```bash
   npm run start
+  ```
+- **Database & Prisma commands:**
+  ```bash
+  npm run db:format    # Format prisma/schema.prisma
+  npm run db:validate  # Validate prisma/schema.prisma
+  npm run db:generate  # Generate Prisma Client to src/generated/prisma
+  npm run db:test      # Run SELECT 1 connectivity check against DATABASE_URL
   ```
 
 ---
