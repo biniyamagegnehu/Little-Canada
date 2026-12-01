@@ -154,6 +154,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
   npm run db:validate  # Validate prisma/schema.prisma
   npm run db:generate  # Generate Prisma Client to src/generated/prisma
   npm run db:test      # Run SELECT 1 connectivity check against DATABASE_URL
+  npm run db:verify    # Run database schema & integrity verification suite
+  npx prisma migrate status  # Check applied migrations
   ```
 
 ---
