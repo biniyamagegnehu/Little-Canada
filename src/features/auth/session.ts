@@ -68,7 +68,6 @@ export async function validateStaffSession(
   }
 
   const tokenHash = hashSessionToken(rawToken);
-  const now = new Date();
 
   const session = await prismaClient.staffSession.findUnique({
     where: { tokenHash },
@@ -92,6 +91,7 @@ export async function validateStaffSession(
     return null;
   }
 
+  const now = new Date();
   if (session.revokedAt !== null || session.expiresAt <= now) {
     return null;
   }
