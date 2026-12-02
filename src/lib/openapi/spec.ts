@@ -19,6 +19,18 @@ export const openApiSpec = {
       name: "Authentication",
       description: "Staff authentication and session management endpoints",
     },
+    {
+      name: "Public Menu",
+      description: "Customer-facing published menu endpoint (no authentication required)",
+    },
+    {
+      name: "Admin Categories",
+      description: "Menu category management (ADMIN role required)",
+    },
+    {
+      name: "Admin Products",
+      description: "Menu product management (ADMIN role required)",
+    },
   ],
   components: {
     securitySchemes: {
@@ -97,6 +109,154 @@ export const openApiSpec = {
                 items: { $ref: "#/components/schemas/ApiErrorDetail" },
               },
             },
+          },
+        },
+      },
+      PaginationMeta: {
+        type: "object",
+        required: ["page", "pageSize", "total", "totalPages"],
+        properties: {
+          page: { type: "integer", example: 1 },
+          pageSize: { type: "integer", example: 20 },
+          total: { type: "integer", example: 42 },
+          totalPages: { type: "integer", example: 3 },
+        },
+      },
+      AdminCategory: {
+        type: "object",
+        required: [
+          "id",
+          "name",
+          "description",
+          "sortOrder",
+          "isActive",
+          "productCount",
+          "createdAt",
+          "updatedAt",
+        ],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string", example: "Burgers" },
+          description: { type: "string", nullable: true },
+          sortOrder: { type: "integer", example: 1 },
+          isActive: { type: "boolean", example: true },
+          productCount: { type: "integer", example: 5 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      CreateCategoryRequest: {
+        type: "object",
+        required: ["name"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 80 },
+          description: { type: "string", nullable: true, maxLength: 500 },
+          sortOrder: { type: "integer", minimum: 0, default: 0 },
+          isActive: { type: "boolean", default: true },
+        },
+      },
+      UpdateCategoryRequest: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 80 },
+          description: { type: "string", nullable: true, maxLength: 500 },
+          sortOrder: { type: "integer", minimum: 0 },
+          isActive: { type: "boolean" },
+        },
+      },
+      AdminProduct: {
+        type: "object",
+        required: [
+          "id",
+          "categoryId",
+          "categoryName",
+          "name",
+          "description",
+          "price",
+          "imageUrl",
+          "isActive",
+          "isAvailable",
+          "sortOrder",
+          "createdAt",
+          "updatedAt",
+        ],
+        properties: {
+          id: { type: "string" },
+          categoryId: { type: "string" },
+          categoryName: { type: "string" },
+          name: { type: "string" },
+          description: { type: "string", nullable: true },
+          price: { type: "string", example: "14.50" },
+          imageUrl: { type: "string", nullable: true },
+          isActive: { type: "boolean" },
+          isAvailable: { type: "boolean" },
+          sortOrder: { type: "integer" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      CreateProductRequest: {
+        type: "object",
+        required: ["categoryId", "name", "price"],
+        properties: {
+          categoryId: { type: "string" },
+          name: { type: "string", minLength: 1, maxLength: 120 },
+          description: { type: "string", nullable: true, maxLength: 1000 },
+          price: {
+            oneOf: [{ type: "number" }, { type: "string" }],
+            example: "14.50",
+          },
+          imageUrl: { type: "string", format: "uri", nullable: true },
+          isActive: { type: "boolean", default: true },
+          isAvailable: { type: "boolean", default: true },
+          sortOrder: { type: "integer", minimum: 0, default: 0 },
+        },
+      },
+      UpdateProductRequest: {
+        type: "object",
+        properties: {
+          categoryId: { type: "string" },
+          name: { type: "string", minLength: 1, maxLength: 120 },
+          description: { type: "string", nullable: true, maxLength: 1000 },
+          price: { oneOf: [{ type: "number" }, { type: "string" }] },
+          imageUrl: { type: "string", format: "uri", nullable: true },
+          isActive: { type: "boolean" },
+          isAvailable: { type: "boolean" },
+          sortOrder: { type: "integer", minimum: 0 },
+        },
+      },
+      PublicMenuProduct: {
+        type: "object",
+        required: [
+          "id",
+          "name",
+          "description",
+          "price",
+          "imageUrl",
+          "isAvailable",
+          "sortOrder",
+        ],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          description: { type: "string", nullable: true },
+          price: { type: "string", example: "14.50" },
+          imageUrl: { type: "string", nullable: true },
+          isAvailable: { type: "boolean" },
+          sortOrder: { type: "integer" },
+        },
+      },
+      PublicMenuCategory: {
+        type: "object",
+        required: ["id", "name", "description", "sortOrder", "products"],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          description: { type: "string", nullable: true },
+          sortOrder: { type: "integer" },
+          products: {
+            type: "array",
+            items: { $ref: "#/components/schemas/PublicMenuProduct" },
           },
         },
       },
@@ -275,6 +435,299 @@ export const openApiSpec = {
               },
             },
           },
+        },
+      },
+    },
+    "/api/menu": {
+      get: {
+        tags: ["Public Menu"],
+        summary: "Get published customer menu",
+        description:
+          "Public endpoint (no authentication required). Returns active categories and active products ordered by `sortOrder` and `name`, including `isAvailable` status.",
+        responses: {
+          "200": {
+            description: "Published menu categories and products.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["categories"],
+                      properties: {
+                        categories: {
+                          type: "array",
+                          items: {
+                            $ref: "#/components/schemas/PublicMenuCategory",
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api/admin/categories": {
+      get: {
+        tags: ["Admin Categories"],
+        summary: "List categories (ADMIN)",
+        description:
+          "Requires `ADMIN` role (`MENU_MANAGEMENT`). Supports search, `isActive` filter, and pagination.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          {
+            name: "isActive",
+            in: "query",
+            schema: { type: "string", enum: ["true", "false"] },
+          },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          "200": { description: "Paginated category list." },
+          "400": { description: "Invalid query parameters." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN role required)." },
+        },
+      },
+      post: {
+        tags: ["Admin Categories"],
+        summary: "Create category (ADMIN)",
+        description:
+          "Requires `ADMIN` role (`MENU_MANAGEMENT`) and same-origin CSRF header.",
+        security: [{ staffSessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateCategoryRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Category created." },
+          "400": { description: "Validation error or malformed JSON." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "409": { description: "Duplicate category name." },
+        },
+      },
+    },
+    "/api/admin/categories/{id}": {
+      get: {
+        tags: ["Admin Categories"],
+        summary: "Get category by ID (ADMIN)",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Category details." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN role required)." },
+          "404": { description: "Category not found." },
+        },
+      },
+      patch: {
+        tags: ["Admin Categories"],
+        summary: "Update category (ADMIN)",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateCategoryRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Category updated." },
+          "400": { description: "Validation error." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Category not found." },
+          "409": { description: "Duplicate category name." },
+        },
+      },
+      delete: {
+        tags: ["Admin Categories"],
+        summary: "Delete category (ADMIN)",
+        description:
+          "Deletes an unused category. Returns `409 Conflict` if products still reference the category.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Category deleted." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Category not found." },
+          "409": { description: "Category has associated products." },
+        },
+      },
+    },
+    "/api/admin/products": {
+      get: {
+        tags: ["Admin Products"],
+        summary: "List products (ADMIN)",
+        description:
+          "Requires `ADMIN` role (`MENU_MANAGEMENT`). Supports search, `categoryId`, `isAvailable`, `isActive`, and pagination.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "categoryId", in: "query", schema: { type: "string" } },
+          {
+            name: "isAvailable",
+            in: "query",
+            schema: { type: "string", enum: ["true", "false"] },
+          },
+          {
+            name: "isActive",
+            in: "query",
+            schema: { type: "string", enum: ["true", "false"] },
+          },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          "200": { description: "Paginated product list." },
+          "400": { description: "Invalid query parameters." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN role required)." },
+        },
+      },
+      post: {
+        tags: ["Admin Products"],
+        summary: "Create product (ADMIN)",
+        security: [{ staffSessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateProductRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Product created." },
+          "400": { description: "Validation error or invalid price." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Target category not found." },
+        },
+      },
+    },
+    "/api/admin/products/{id}": {
+      get: {
+        tags: ["Admin Products"],
+        summary: "Get product by ID (ADMIN)",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Product details." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN role required)." },
+          "404": { description: "Product not found." },
+        },
+      },
+      patch: {
+        tags: ["Admin Products"],
+        summary: "Update product (ADMIN)",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateProductRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Product updated." },
+          "400": { description: "Validation error." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Product or target category not found." },
+        },
+      },
+      delete: {
+        tags: ["Admin Products"],
+        summary: "Delete product (ADMIN)",
+        description:
+          "Deletes a product without order history. Returns `409 Conflict` if referenced by historical `OrderItem` records.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Product deleted." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Product not found." },
+          "409": { description: "Product is referenced by historical orders." },
         },
       },
     },
