@@ -5,6 +5,17 @@ import { formatZodIssues } from "@/lib/validations/common";
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/api";
 
 /**
+ * Safely parses a JSON request body, throwing `BAD_REQUEST` (400) on malformed JSON.
+ */
+export async function parseJsonBody(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    throw new AppError("Invalid JSON request body.", "BAD_REQUEST", 400);
+  }
+}
+
+/**
  * Returns a consistent JSON success response from an API Route Handler.
  */
 export function jsonSuccess<T>(
