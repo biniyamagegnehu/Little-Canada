@@ -1,9 +1,13 @@
 import "server-only";
+import type { NextRequest } from "next/server";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
 import { AppError } from "@/lib/errors/app-error";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { getSessionTokenFromCookies } from "@/features/auth/cookies";
+import {
+  getSessionTokenFromCookies,
+  SESSION_COOKIE_NAME,
+} from "@/features/auth/cookies";
 import { verifyPassword } from "@/features/auth/password";
 import { emailSchema } from "@/features/auth/schemas";
 import { validateStaffSession } from "@/features/auth/session";
@@ -85,8 +89,9 @@ export async function getCurrentUser(
  */
 export async function requireAuth(
   prismaClient: PrismaClient = getPrismaClient(),
+  rawTokenOverride?: string | null,
 ): Promise<AuthenticatedStaffUser> {
-  const user = await getCurrentUser(prismaClient);
+  const user = await getCurrentUser(prismaClient, rawTokenOverride);
   if (!user) {
     throw new AppError("Authentication required.", "UNAUTHORIZED", 401);
   }
@@ -110,8 +115,9 @@ export function hasRole(
 export async function requireRole(
   allowedRoles: readonly UserRole[],
   prismaClient: PrismaClient = getPrismaClient(),
+  rawTokenOverride?: string | null,
 ): Promise<AuthenticatedStaffUser> {
-  const user = await requireAuth(prismaClient);
+  const user = await requireAuth(prismaClient, rawTokenOverride);
   if (!hasRole(user, allowedRoles)) {
     throw new AppError(
       "You do not have permission to perform this action.",
@@ -120,6 +126,29 @@ export async function requireRole(
     );
   }
   return user;
+}
+
+/**
+ * Route Handler helper that requires a valid staff session cookie on the incoming `NextRequest`.
+ */
+export async function requireRequestAuth(
+  request: NextRequest,
+  prismaClient: PrismaClient = getPrismaClient(),
+): Promise<AuthenticatedStaffUser> {
+  const rawToken = request.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
+  return requireAuth(prismaClient, rawToken);
+}
+
+/**
+ * Route Handler helper that requires a valid staff session cookie AND a permitted database role.
+ */
+export async function requireRequestRole(
+  request: NextRequest,
+  allowedRoles: readonly UserRole[],
+  prismaClient: PrismaClient = getPrismaClient(),
+): Promise<AuthenticatedStaffUser> {
+  const rawToken = request.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
+  return requireRole(allowedRoles, prismaClient, rawToken);
 }
 
 /**

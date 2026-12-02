@@ -1,8 +1,6 @@
 import type { NextRequest } from "next/server";
-import { AppError } from "@/lib/errors/app-error";
 import { handleApiError, jsonSuccess } from "@/lib/utils/api-response";
-import { getCurrentUser } from "@/features/auth/auth";
-import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
+import { requireRequestAuth } from "@/features/auth/auth";
 import { toSafeStaffUser } from "@/features/auth/types";
 
 const NO_CACHE_HEADERS = {
@@ -11,27 +9,20 @@ const NO_CACHE_HEADERS = {
   Vary: "Cookie",
 } as const;
 
+function applyNoCacheHeaders<T extends Response>(response: T): T {
+  Object.entries(NO_CACHE_HEADERS).forEach(([key, value]) => {
+    response.headers.set(key, value);
+  });
+  return response;
+}
+
 export async function GET(request: NextRequest) {
   try {
-    const rawToken = request.cookies.get(SESSION_COOKIE_NAME)?.value ?? null;
-    const user = await getCurrentUser(undefined, rawToken);
-
-    if (!user) {
-      const errorResponse = handleApiError(
-        new AppError("Authentication required.", "UNAUTHORIZED", 401),
-      );
-      Object.entries(NO_CACHE_HEADERS).forEach(([key, value]) => {
-        errorResponse.headers.set(key, value);
-      });
-      return errorResponse;
-    }
-
-    const response = jsonSuccess({ user: toSafeStaffUser(user) }, 200);
-    Object.entries(NO_CACHE_HEADERS).forEach(([key, value]) => {
-      response.headers.set(key, value);
-    });
-    return response;
+    const user = await requireRequestAuth(request);
+    return applyNoCacheHeaders(
+      jsonSuccess({ user: toSafeStaffUser(user) }, 200),
+    );
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }
