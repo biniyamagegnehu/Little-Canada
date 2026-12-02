@@ -26,7 +26,7 @@ const ADMIN_NAV_ITEMS: readonly StaffNavItem[] = [
   { label: "Overview", href: "/admin", isAvailable: true },
   { label: "Menu Management", href: "/admin/menu", isAvailable: true },
   { label: "Tables", href: "/admin/tables", isAvailable: true },
-  { label: "Table Sessions", href: "/admin/sessions", isAvailable: false },
+  { label: "Table Sessions", href: "/admin/table-sessions", isAvailable: true },
   { label: "Payments", href: "/admin/payments", isAvailable: false },
   { label: "Reports", href: "/admin/reports", isAvailable: false },
   { label: "Staff Management", href: "/admin/staff", isAvailable: false },
@@ -35,7 +35,7 @@ const ADMIN_NAV_ITEMS: readonly StaffNavItem[] = [
 const STAFF_NAV_ITEMS: readonly StaffNavItem[] = [
   { label: "Overview", href: "/staff", isAvailable: true },
   { label: "Tables", href: "/admin/tables", isAvailable: true },
-  { label: "Table Sessions", href: "/staff/sessions", isAvailable: false },
+  { label: "Table Sessions", href: "/admin/table-sessions", isAvailable: true },
   { label: "Payments", href: "/staff/payments", isAvailable: false },
 ];
 
