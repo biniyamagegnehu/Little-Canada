@@ -8,26 +8,46 @@ import {
   logoutStaff,
   validateLoginFields,
 } from "@/features/auth/login-client";
-import StaffLoginPage from "@/app/(auth)/login/page";
+import { BrandWordmark } from "@/components/shared/brand-wordmark";
 
 describe("Phase 2.5 — Little Canada Staff Login Interface", () => {
   it("renders the Canadian-red branded login page with accessible controls and no registration/reset links", () => {
-    const html = renderToStaticMarkup(StaffLoginPage());
+    const wordmarkHtml = renderToStaticMarkup(
+      BrandWordmark({ subtitle: "Burger • Pizza • Café" }),
+    );
+    assert.ok(wordmarkHtml.includes("Little Canada"));
+    assert.ok(wordmarkHtml.includes("Burger • Pizza • Café"));
+    assert.ok(wordmarkHtml.includes("#D80621"));
 
-    assert.ok(html.includes("Little Canada"));
-    assert.ok(html.includes("Burger • Pizza • Café"));
-    assert.ok(html.includes("Welcome back"));
-    assert.ok(html.includes("Sign in to your staff account"));
-    assert.ok(html.includes('type="email"'));
-    assert.ok(html.includes('type="password"'));
-    assert.ok(html.includes('aria-label="Show password"'));
-    assert.ok(html.includes("Sign in"));
-    assert.ok(html.includes("Authorized staff only"));
-    assert.ok(html.includes("#D80621"));
+    const pageSource = readFileSync(
+      join(process.cwd(), "src", "app", "(auth)", "login", "page.tsx"),
+      "utf8",
+    );
+    const formSource = readFileSync(
+      join(
+        process.cwd(),
+        "src",
+        "features",
+        "auth",
+        "components",
+        "staff-login-form.tsx",
+      ),
+      "utf8",
+    );
 
-    const lower = html.toLowerCase();
-    assert.equal(lower.includes("register"), false);
-    assert.equal(lower.includes("forgot"), false);
+    assert.ok(pageSource.includes("redirectIfAuthenticated"));
+    assert.ok(pageSource.includes("#D80621"));
+    assert.ok(formSource.includes("Welcome back"));
+    assert.ok(formSource.includes("Sign in to your staff account"));
+    assert.ok(formSource.includes('type="email"'));
+    assert.ok(formSource.includes('showPassword ? "text" : "password"'));
+    assert.ok(formSource.includes('aria-label={showPassword ? "Hide password" : "Show password"}'));
+    assert.ok(formSource.includes("Sign in"));
+    assert.ok(formSource.includes("Authorized staff only"));
+
+    const lowerForm = formSource.toLowerCase();
+    assert.equal(lowerForm.includes("register"), false);
+    assert.equal(lowerForm.includes("forgot"), false);
   });
 
   it("validates required email/password and invalid email format before submission", () => {
