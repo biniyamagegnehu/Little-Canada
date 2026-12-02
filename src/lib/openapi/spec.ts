@@ -227,7 +227,7 @@ export const openApiSpec = {
         tags: ["Authentication"],
         summary: "Get current authenticated staff user",
         description:
-          "Validates the `lc_staff_session` HttpOnly cookie against the database and returns the authenticated staff user. Responses include `Cache-Control: no-store` headers.",
+          "Requires an active authenticated staff session (`ADMIN`, `STAFF`, or `KITCHEN`). Validates the `lc_staff_session` HttpOnly cookie against the database and returns the authenticated staff user. Responses include `Cache-Control: no-store` headers.",
         security: [{ staffSessionCookie: [] }],
         responses: {
           "200": {
@@ -260,6 +260,15 @@ export const openApiSpec = {
           "401": {
             description:
               "Unauthenticated, expired, revoked, or inactive user session.",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiErrorResponse" },
+              },
+            },
+          },
+          "403": {
+            description:
+              "Forbidden — returned by role-restricted staff endpoints when the authenticated user lacks a permitted role (`ADMIN`, `STAFF`, or `KITCHEN`).",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ApiErrorResponse" },
