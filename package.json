@@ -22,7 +22,8 @@
     "test:menu": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/menu.test.ts",
     "test:menu-ui": "tsx --test tests/menu-ui.test.ts",
     "test:tables": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/tables.test.ts",
-    "test:tables-ui": "tsx --test tests/tables-ui.test.ts"
+    "test:tables-ui": "tsx --test tests/tables-ui.test.ts",
+    "test:sessions": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/table-sessions.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
