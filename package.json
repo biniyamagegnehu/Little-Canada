@@ -14,7 +14,8 @@
     "db:verify": "tsx --env-file-if-exists=.env.local scripts/verify-db-integrity.ts",
     "test:auth": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/auth.test.ts",
     "test:auth-api": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/auth-api.test.ts",
-    "test:rbac": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/authorization.test.ts"
+    "test:rbac": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/authorization.test.ts",
+    "test:security": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/security-integration.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
