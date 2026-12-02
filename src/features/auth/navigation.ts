@@ -24,7 +24,7 @@ export function getRoleHomeRoute(role: UserRole): string {
 
 const ADMIN_NAV_ITEMS: readonly StaffNavItem[] = [
   { label: "Overview", href: "/admin", isAvailable: true },
-  { label: "Menu Management", href: "/admin/menu", isAvailable: false },
+  { label: "Menu Management", href: "/admin/menu", isAvailable: true },
   { label: "Tables", href: "/admin/tables", isAvailable: false },
   { label: "Table Sessions", href: "/admin/sessions", isAvailable: false },
   { label: "Payments", href: "/admin/payments", isAvailable: false },
