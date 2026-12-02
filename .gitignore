@@ -43,3 +43,6 @@ next-env.d.ts
 
 # generated prisma client
 /src/generated/prisma
+
+# local uploaded product images
+/public/uploads/

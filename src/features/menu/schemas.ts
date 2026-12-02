@@ -32,13 +32,31 @@ export const priceSchema = z
     return num.toFixed(2);
   });
 
+const LOCAL_UPLOAD_PATH_REGEX = /^\/uploads\/products\/[a-zA-Z0-9._-]+$/;
+
 export const imageUrlSchema = z.preprocess(
   emptyStringToNull,
   z
     .string()
     .trim()
-    .url("Image URL must be a valid URL.")
     .max(500, "Image URL must not exceed 500 characters.")
+    .refine(
+      (val) => {
+        if (LOCAL_UPLOAD_PATH_REGEX.test(val)) {
+          return !val.includes("..");
+        }
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      },
+      {
+        message:
+          "Image must be an uploaded product image or a valid http(s) URL.",
+      },
+    )
     .nullable()
     .optional(),
 );
