@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,9 +11,11 @@ import {
   validateLoginFields,
   type LoginFieldErrors,
 } from "@/features/auth/login-client";
+import { getRoleHomeRoute } from "@/features/auth/navigation";
 import type { SafeStaffUser } from "@/features/auth/types";
 
 export function StaffLoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -50,6 +53,8 @@ export function StaffLoginForm() {
 
       setPassword("");
       setAuthenticatedUser(result.user);
+      router.replace(getRoleHomeRoute(result.user.role));
+      router.refresh();
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
