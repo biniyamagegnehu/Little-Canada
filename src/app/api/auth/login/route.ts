@@ -31,6 +31,10 @@ export async function POST(request: NextRequest) {
     const session = await createStaffSession(user.id);
 
     const response = jsonSuccess({ user: toSafeStaffUser(user) }, 200);
+    response.headers.set(
+      "Cache-Control",
+      "no-store, no-cache, must-revalidate, private",
+    );
     response.cookies.set(
       SESSION_COOKIE_NAME,
       session.rawToken,

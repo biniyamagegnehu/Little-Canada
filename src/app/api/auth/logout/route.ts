@@ -17,6 +17,10 @@ export async function POST(request: NextRequest) {
     }
 
     const response = jsonSuccess({ loggedOut: true }, 200);
+    response.headers.set(
+      "Cache-Control",
+      "no-store, no-cache, must-revalidate, private",
+    );
     response.cookies.set(SESSION_COOKIE_NAME, "", {
       ...getSessionCookieOptions(new Date(0)),
       maxAge: 0,
