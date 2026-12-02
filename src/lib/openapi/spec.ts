@@ -41,6 +41,11 @@ export const openApiSpec = {
       description:
         "Public QR table verification endpoint (no authentication required)",
     },
+    {
+      name: "Admin Table Sessions",
+      description:
+        "Dining table session lifecycle management (ADMIN or STAFF role required)",
+    },
   ],
   components: {
     securitySchemes: {
@@ -324,6 +329,72 @@ export const openApiSpec = {
           isActive: { type: "boolean", example: true },
           canProceed: { type: "boolean", example: true },
           status: { type: "string", enum: ["ACTIVE", "INACTIVE"] },
+        },
+      },
+      OpenTableSessionRequest: {
+        type: "object",
+        required: ["tableId"],
+        properties: {
+          tableId: { type: "string", minLength: 1 },
+        },
+      },
+      AdminTableSessionSummary: {
+        type: "object",
+        required: [
+          "id",
+          "tableId",
+          "tableNumber",
+          "tableIsActive",
+          "status",
+          "openedAt",
+          "closedAt",
+          "openedBy",
+          "closedBy",
+          "orderCount",
+          "payment",
+        ],
+        properties: {
+          id: { type: "string" },
+          tableId: { type: "string" },
+          tableNumber: { type: "string" },
+          tableIsActive: { type: "boolean" },
+          status: { type: "string", enum: ["OPEN", "CLOSED"] },
+          openedAt: { type: "string", format: "date-time" },
+          closedAt: { type: "string", format: "date-time", nullable: true },
+          openedBy: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+          closedBy: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+          orderCount: { type: "integer" },
+          payment: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              amount: { type: "string", example: "25.00" },
+              method: {
+                type: "string",
+                enum: ["CASH", "CARD", "MOBILE_TRANSFER", "OTHER"],
+              },
+              status: {
+                type: "string",
+                enum: ["PENDING", "PAID", "FAILED", "REFUNDED"],
+              },
+              paidAt: { type: "string", format: "date-time", nullable: true },
+            },
+          },
         },
       },
     },
@@ -961,6 +1032,121 @@ export const openApiSpec = {
           "403": { description: "Forbidden or CSRF rejection." },
           "404": { description: "Table not found." },
           "409": { description: "Table has historical session records." },
+        },
+      },
+    },
+    "/api/admin/table-sessions": {
+      get: {
+        tags: ["Admin Table Sessions"],
+        summary: "List table sessions (ADMIN, STAFF)",
+        description:
+          "Requires `ADMIN` or `STAFF` role (`TABLES_AND_SESSIONS`). Supports filtering by `status`, `tableId`, `search` (table number), sorting by `openedAt`, and pagination.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "status",
+            in: "query",
+            schema: { type: "string", enum: ["OPEN", "CLOSED"] },
+          },
+          { name: "tableId", in: "query", schema: { type: "string" } },
+          { name: "search", in: "query", schema: { type: "string" } },
+          {
+            name: "sortOrder",
+            in: "query",
+            schema: { type: "string", enum: ["asc", "desc"], default: "desc" },
+          },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          "200": { description: "Paginated table session list." },
+          "400": { description: "Invalid query parameters." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN or STAFF role required)." },
+        },
+      },
+      post: {
+        tags: ["Admin Table Sessions"],
+        summary: "Open a table session (ADMIN, STAFF)",
+        description:
+          "Opens a new `OPEN` dining session for an active table. Enforces at most one `OPEN` session per table via PostgreSQL partial unique index. Records the authenticated staff member as `openedBy`.",
+        security: [{ staffSessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/OpenTableSessionRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Table session opened." },
+          "400": { description: "Validation error or malformed JSON." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Table not found." },
+          "409": {
+            description:
+              "Table is inactive or already has an active OPEN session.",
+          },
+        },
+      },
+    },
+    "/api/admin/table-sessions/{id}": {
+      get: {
+        tags: ["Admin Table Sessions"],
+        summary: "Get table session details (ADMIN, STAFF)",
+        description:
+          "Returns session details, table info, orders (without tracking tokens), and payment summary.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Table session details." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN or STAFF role required)." },
+          "404": { description: "Table session not found." },
+        },
+      },
+    },
+    "/api/admin/table-sessions/{id}/close": {
+      post: {
+        tags: ["Admin Table Sessions"],
+        summary: "Close a table session (ADMIN, STAFF)",
+        description:
+          "Transactionally closes an `OPEN` session after verifying all orders are `SERVED` or `CANCELLED` and a `PAID` payment record exists.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Table session closed." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Table session not found." },
+          "409": {
+            description:
+              "Session is already closed, has unfinished orders, or lacks a PAID payment.",
+          },
         },
       },
     },
