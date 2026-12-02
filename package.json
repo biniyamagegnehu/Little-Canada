@@ -17,7 +17,8 @@
     "test:rbac": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/authorization.test.ts",
     "test:security": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/security-integration.test.ts",
     "test:login-ui": "tsx --test tests/login-ui.test.ts",
-    "test:nav": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/staff-navigation.test.ts"
+    "test:nav": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/staff-navigation.test.ts",
+    "test:e2e-auth": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/e2e-auth-flow.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
