@@ -31,6 +31,16 @@ export const openApiSpec = {
       name: "Admin Products",
       description: "Menu product management (ADMIN role required)",
     },
+    {
+      name: "Admin Tables",
+      description:
+        "Café table and permanent QR identity management (ADMIN or STAFF role required)",
+    },
+    {
+      name: "Public Tables",
+      description:
+        "Public QR table verification endpoint (no authentication required)",
+    },
   ],
   components: {
     securitySchemes: {
@@ -258,6 +268,62 @@ export const openApiSpec = {
             type: "array",
             items: { $ref: "#/components/schemas/PublicMenuProduct" },
           },
+        },
+      },
+      AdminTable: {
+        type: "object",
+        required: [
+          "id",
+          "tableNumber",
+          "qrToken",
+          "qrUrl",
+          "isActive",
+          "sessionCount",
+          "createdAt",
+          "updatedAt",
+        ],
+        properties: {
+          id: { type: "string" },
+          tableNumber: { type: "string", example: "Table 1" },
+          qrToken: { type: "string", example: "abc123def456..." },
+          qrUrl: {
+            type: "string",
+            example: "http://localhost:3000/t/abc123def456...",
+          },
+          isActive: { type: "boolean", example: true },
+          sessionCount: { type: "integer", example: 0 },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      CreateTableRequest: {
+        type: "object",
+        required: ["tableNumber"],
+        properties: {
+          tableNumber: {
+            type: "string",
+            minLength: 1,
+            maxLength: 40,
+            example: "Table 1",
+          },
+          isActive: { type: "boolean", default: true },
+        },
+      },
+      UpdateTableRequest: {
+        type: "object",
+        properties: {
+          tableNumber: { type: "string", minLength: 1, maxLength: 40 },
+          isActive: { type: "boolean" },
+        },
+      },
+      PublicTableVerification: {
+        type: "object",
+        required: ["tableNumber", "isActive", "canProceed", "status"],
+        properties: {
+          tableNumber: { type: "string", example: "Table 1" },
+          isActive: { type: "boolean", example: true },
+          canProceed: { type: "boolean", example: true },
+          status: { type: "string", enum: ["ACTIVE", "INACTIVE"] },
         },
       },
     },
@@ -728,6 +794,173 @@ export const openApiSpec = {
           "403": { description: "Forbidden or CSRF rejection." },
           "404": { description: "Product not found." },
           "409": { description: "Product is referenced by historical orders." },
+        },
+      },
+    },
+    "/api/tables/verify": {
+      get: {
+        tags: ["Public Tables"],
+        summary: "Verify a table QR identifier",
+        description:
+          "Public read-only endpoint (no authentication required). Verifies whether a permanent QR token exists and is active, returning only non-sensitive public table fields.",
+        parameters: [
+          {
+            name: "qrToken",
+            in: "query",
+            required: true,
+            schema: { type: "string" },
+            description: "Permanent public QR identifier from `/t/[publicQrId]`.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Table verification result (`ACTIVE` or `INACTIVE`).",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      $ref: "#/components/schemas/PublicTableVerification",
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Missing or invalid QR identifier." },
+          "404": { description: "Table QR code not found." },
+        },
+      },
+    },
+    "/api/admin/tables": {
+      get: {
+        tags: ["Admin Tables"],
+        summary: "List tables (ADMIN, STAFF)",
+        description:
+          "Requires `ADMIN` or `STAFF` role (`TABLES_AND_SESSIONS`). Supports search, `isActive` filter, and pagination.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          { name: "search", in: "query", schema: { type: "string" } },
+          {
+            name: "isActive",
+            in: "query",
+            schema: { type: "string", enum: ["true", "false"] },
+          },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+          },
+        ],
+        responses: {
+          "200": { description: "Paginated table list." },
+          "400": { description: "Invalid query parameters." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN or STAFF role required)." },
+        },
+      },
+      post: {
+        tags: ["Admin Tables"],
+        summary: "Create table (ADMIN, STAFF)",
+        description:
+          "Creates a table with a permanent cryptographically random `qrToken`. Requires `ADMIN` or `STAFF` role and same-origin CSRF header.",
+        security: [{ staffSessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateTableRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Table created with permanent QR identity." },
+          "400": { description: "Validation error or malformed JSON." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "409": { description: "Duplicate table number." },
+        },
+      },
+    },
+    "/api/admin/tables/{id}": {
+      get: {
+        tags: ["Admin Tables"],
+        summary: "Get table by ID (ADMIN, STAFF)",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Table details." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN or STAFF role required)." },
+          "404": { description: "Table not found." },
+        },
+      },
+      patch: {
+        tags: ["Admin Tables"],
+        summary: "Update table (ADMIN, STAFF)",
+        description:
+          "Updates `tableNumber` or `isActive`. Never regenerates the permanent `qrToken`.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateTableRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Table updated (qrToken preserved)." },
+          "400": { description: "Validation error." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Table not found." },
+          "409": { description: "Duplicate table number." },
+        },
+      },
+      delete: {
+        tags: ["Admin Tables"],
+        summary: "Delete table (ADMIN, STAFF)",
+        description:
+          "Deletes a table without session history. Returns `409 Conflict` if historical `TableSession` records exist.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": { description: "Table deleted." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Table not found." },
+          "409": { description: "Table has historical session records." },
         },
       },
     },
