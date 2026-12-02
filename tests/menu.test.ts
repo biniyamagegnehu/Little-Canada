@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -28,6 +30,7 @@ import {
   GET as getProductGet,
   PATCH as updateProductPatch,
 } from "@/app/api/admin/products/[id]/route";
+import { POST as uploadProductImagePost } from "@/app/api/admin/uploads/product-image/route";
 
 function makeRequest(
   path: string,
@@ -549,5 +552,90 @@ describe("Phase 3.1 — Menu Management Backend", () => {
       ).status,
       403,
     );
+  });
+
+  it("validates and stores uploaded product image files (ADMIN only)", async () => {
+    const validPng = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+    ]);
+    const makeUploadReq = (file: File, token?: string) => {
+      const form = new FormData();
+      form.append("file", file);
+      return new NextRequest(
+        "http://localhost:3000/api/admin/uploads/product-image",
+        {
+          method: "POST",
+          headers: {
+            origin: "http://localhost:3000",
+            host: "localhost:3000",
+            ...(token ? { cookie: `${SESSION_COOKIE_NAME}=${token}` } : {}),
+          },
+          body: form,
+        },
+      );
+    };
+
+    // Unauthenticated -> 401; STAFF -> 403
+    assert.equal(
+      (
+        await uploadProductImagePost(
+          makeUploadReq(new File([validPng], "burger.png", { type: "image/png" })),
+        )
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await uploadProductImagePost(
+          makeUploadReq(
+            new File([validPng], "burger.png", { type: "image/png" }),
+            staffToken,
+          ),
+        )
+      ).status,
+      403,
+    );
+
+    // Unsupported MIME -> 400
+    assert.equal(
+      (
+        await uploadProductImagePost(
+          makeUploadReq(
+            new File(["<html></html>"], "bad.html", { type: "text/html" }),
+            adminToken,
+          ),
+        )
+      ).status,
+      400,
+    );
+
+    // Spoofed magic bytes -> 400
+    assert.equal(
+      (
+        await uploadProductImagePost(
+          makeUploadReq(
+            new File(["not-really-a-png-file"], "fake.png", { type: "image/png" }),
+            adminToken,
+          ),
+        )
+      ).status,
+      400,
+    );
+
+    // Valid PNG -> 201 with /uploads/products/*.png
+    const okRes = await uploadProductImagePost(
+      makeUploadReq(
+        new File([validPng], "burger.png", { type: "image/png" }),
+        adminToken,
+      ),
+    );
+    assert.equal(okRes.status, 201);
+    const okJson = await okRes.json();
+    const uploadedPath = okJson.data.imageUrl as string;
+    assert.ok(uploadedPath.startsWith("/uploads/products/"));
+    assert.ok(uploadedPath.endsWith(".png"));
+
+    // Clean up uploaded test file
+    await unlink(join(process.cwd(), "public", uploadedPath)).catch(() => {});
   });
 });
