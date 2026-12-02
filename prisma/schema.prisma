@@ -134,13 +134,16 @@ model Product {
   description String?
   price       Decimal  @db.Decimal(10, 2)
   imageUrl    String?
+  isActive    Boolean  @default(true)
   isAvailable Boolean  @default(true)
+  sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   orderItems OrderItem[]
 
+  @@index([categoryId, isActive, sortOrder])
   @@index([categoryId, isAvailable])
   @@index([isAvailable])
   @@map("products")
