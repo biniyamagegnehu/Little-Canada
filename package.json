@@ -12,6 +12,7 @@
     "db:generate": "prisma generate",
     "db:test": "tsx --env-file-if-exists=.env.local scripts/test-db.ts",
     "db:verify": "tsx --env-file-if-exists=.env.local scripts/verify-db-integrity.ts",
+    "db:create-admin": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-admin.ts",
     "test:auth": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/auth.test.ts",
     "test:auth-api": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/auth-api.test.ts",
     "test:rbac": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/authorization.test.ts",
