@@ -28,7 +28,7 @@ const ADMIN_NAV_ITEMS: readonly StaffNavItem[] = [
   { label: "Tables", href: "/admin/tables", isAvailable: true },
   { label: "Table Sessions", href: "/admin/table-sessions", isAvailable: true },
   { label: "Payments", href: "/admin/payments", isAvailable: false },
-  { label: "Reports", href: "/admin/reports", isAvailable: false },
+  { label: "Reports", href: "/admin/reports", isAvailable: true },
   { label: "Staff Management", href: "/admin/staff", isAvailable: false },
 ];
 
