@@ -27,7 +27,8 @@
     "test:sessions-ui": "tsx --test tests/table-sessions-ui.test.ts",
     "test:orders": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/orders.test.ts",
     "test:orders-ui": "tsx --test tests/orders-ui.test.ts",
-    "test:kitchen": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/kitchen-tracking.test.ts"
+    "test:kitchen": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/kitchen-tracking.test.ts",
+    "test:kitchen-ui": "tsx --test tests/tracking-kitchen-ui.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
