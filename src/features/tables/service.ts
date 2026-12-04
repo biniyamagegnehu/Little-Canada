@@ -236,6 +236,11 @@ export async function verifyPublicTable(
     select: {
       tableNumber: true,
       isActive: true,
+      tableSessions: {
+        where: { status: "OPEN" },
+        take: 1,
+        select: { status: true },
+      },
     },
   });
 
@@ -243,10 +248,39 @@ export async function verifyPublicTable(
     throw new AppError("Table QR code not found.", "NOT_FOUND", 404);
   }
 
+  if (!table.isActive) {
+    return {
+      tableNumber: table.tableNumber,
+      isActive: false,
+      hasOpenSession: false,
+      canOrder: false,
+      canProceed: false,
+      status: "INACTIVE",
+      message: "This table is currently inactive. Ordering is unavailable.",
+    };
+  }
+
+  const hasOpenSession = table.tableSessions.length > 0;
+  if (!hasOpenSession) {
+    return {
+      tableNumber: table.tableNumber,
+      isActive: true,
+      hasOpenSession: false,
+      canOrder: false,
+      canProceed: false,
+      status: "NO_OPEN_SESSION",
+      message:
+        "No active dining session for this table. Please ask a staff member to open a session.",
+    };
+  }
+
   return {
     tableNumber: table.tableNumber,
-    isActive: table.isActive,
-    canProceed: table.isActive,
-    status: table.isActive ? "ACTIVE" : "INACTIVE",
+    isActive: true,
+    hasOpenSession: true,
+    canOrder: true,
+    canProceed: true,
+    status: "AVAILABLE",
+    message: "Table is ready for ordering.",
   };
 }

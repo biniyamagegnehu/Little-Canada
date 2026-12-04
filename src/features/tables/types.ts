@@ -21,11 +21,17 @@ export interface PaginatedTablesResult {
   pagination: TablePaginationMeta;
 }
 
-export type PublicTableVerificationStatus = "ACTIVE" | "INACTIVE";
+export type PublicTableVerificationStatus =
+  | "AVAILABLE"
+  | "NO_OPEN_SESSION"
+  | "INACTIVE";
 
 export interface PublicTableVerificationDto {
   tableNumber: string;
   isActive: boolean;
+  hasOpenSession: boolean;
+  canOrder: boolean;
   canProceed: boolean;
   status: PublicTableVerificationStatus;
+  message: string;
 }

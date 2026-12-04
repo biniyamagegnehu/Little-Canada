@@ -42,6 +42,11 @@ export const openApiSpec = {
         "Public QR table verification endpoint (no authentication required)",
     },
     {
+      name: "Public Orders",
+      description:
+        "Public customer order submission endpoint (no staff authentication required)",
+    },
+    {
       name: "Admin Table Sessions",
       description:
         "Dining table session lifecycle management (ADMIN or STAFF role required)",
@@ -323,12 +328,94 @@ export const openApiSpec = {
       },
       PublicTableVerification: {
         type: "object",
-        required: ["tableNumber", "isActive", "canProceed", "status"],
+        required: [
+          "tableNumber",
+          "isActive",
+          "hasOpenSession",
+          "canOrder",
+          "canProceed",
+          "status",
+          "message",
+        ],
         properties: {
           tableNumber: { type: "string", example: "Table 1" },
           isActive: { type: "boolean", example: true },
+          hasOpenSession: { type: "boolean", example: true },
+          canOrder: { type: "boolean", example: true },
           canProceed: { type: "boolean", example: true },
-          status: { type: "string", enum: ["ACTIVE", "INACTIVE"] },
+          status: {
+            type: "string",
+            enum: ["AVAILABLE", "NO_OPEN_SESSION", "INACTIVE"],
+          },
+          message: {
+            type: "string",
+            example: "Table is ready for ordering.",
+          },
+        },
+      },
+      CreateOrderRequest: {
+        type: "object",
+        required: ["qrToken", "items"],
+        additionalProperties: false,
+        properties: {
+          qrToken: { type: "string", minLength: 10, maxLength: 128 },
+          items: {
+            type: "array",
+            minItems: 1,
+            maxItems: 50,
+            items: {
+              type: "object",
+              required: ["productId", "quantity"],
+              additionalProperties: false,
+              properties: {
+                productId: { type: "string", minLength: 1, maxLength: 64 },
+                quantity: { type: "integer", minimum: 1, maximum: 50 },
+              },
+            },
+          },
+          notes: { type: "string", maxLength: 500 },
+        },
+      },
+      CustomerOrderSummary: {
+        type: "object",
+        required: [
+          "orderNumber",
+          "tableNumber",
+          "status",
+          "notes",
+          "items",
+          "totalAmount",
+          "createdAt",
+          "trackingToken",
+        ],
+        properties: {
+          orderNumber: { type: "string", example: "ORD-20261203-A4F9C2" },
+          tableNumber: { type: "string", example: "Table 1" },
+          status: {
+            type: "string",
+            enum: ["RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"],
+          },
+          notes: { type: "string", nullable: true },
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["productName", "quantity", "unitPrice", "lineTotal"],
+              properties: {
+                productName: { type: "string", example: "Maple Latte" },
+                quantity: { type: "integer", example: 2 },
+                unitPrice: { type: "string", example: "5.50" },
+                lineTotal: { type: "string", example: "11.00" },
+              },
+            },
+          },
+          totalAmount: { type: "string", example: "11.00" },
+          createdAt: { type: "string", format: "date-time" },
+          trackingToken: {
+            type: "string",
+            description:
+              "Private bearer credential returned only when the order is issued (or on safe idempotent replay).",
+          },
         },
       },
       OpenTableSessionRequest: {
@@ -873,7 +960,7 @@ export const openApiSpec = {
         tags: ["Public Tables"],
         summary: "Verify a table QR identifier",
         description:
-          "Public read-only endpoint (no authentication required). Verifies whether a permanent QR token exists and is active, returning only non-sensitive public table fields.",
+          "Public read-only endpoint (no authentication required). Verifies whether a permanent QR token exists, whether the table is active, and whether an OPEN dining session exists so ordering can proceed.",
         parameters: [
           {
             name: "qrToken",
@@ -885,7 +972,8 @@ export const openApiSpec = {
         ],
         responses: {
           "200": {
-            description: "Table verification result (`ACTIVE` or `INACTIVE`).",
+            description:
+              "Table verification result (`AVAILABLE`, `NO_OPEN_SESSION`, or `INACTIVE`).",
             content: {
               "application/json": {
                 schema: {
@@ -1147,6 +1235,73 @@ export const openApiSpec = {
             description:
               "Session is already closed, has unfinished orders, or lacks a PAID payment.",
           },
+        },
+      },
+    },
+    "/api/orders": {
+      post: {
+        tags: ["Public Orders"],
+        summary: "Submit a customer order via table QR token",
+        description:
+          "Public customer ordering endpoint (no staff authentication required). Resolves the active table and its OPEN dining session from `qrToken`, validates catalog products and availability, calculates all prices server-side, enforces `Idempotency-Key`, and returns a private tracking token.",
+        security: [],
+        parameters: [
+          {
+            name: "Idempotency-Key",
+            in: "header",
+            required: true,
+            schema: { type: "string", minLength: 8, maxLength: 128 },
+            description:
+              "Client-generated idempotency key to prevent duplicate orders on retries.",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateOrderRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Order created and routed to the kitchen (`RECEIVED`).",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["order"],
+                      properties: {
+                        order: {
+                          $ref: "#/components/schemas/CustomerOrderSummary",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "200": {
+            description:
+              "Idempotent replay of an identical prior order submission.",
+          },
+          "400": {
+            description:
+              "Missing/invalid Idempotency-Key or malformed order payload.",
+          },
+          "403": { description: "Cross-origin request rejected." },
+          "404": { description: "Table QR token or product not found." },
+          "409": {
+            description:
+              "Inactive table, no OPEN session, inactive/unavailable product, or Idempotency-Key payload conflict.",
+          },
+          "500": { description: "Internal server error." },
         },
       },
     },
