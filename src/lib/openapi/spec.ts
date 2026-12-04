@@ -61,6 +61,11 @@ export const openApiSpec = {
       description:
         "Table session bill calculation, offline payment recording, and payment retrieval (PAYMENTS_AND_CLOSING: ADMIN or STAFF)",
     },
+    {
+      name: "Admin Reports",
+      description:
+        "Revenue, payment-method, order, and table-session analytics (REPORTS_VIEW: ADMIN only)",
+    },
   ],
   components: {
     securitySchemes: {
@@ -743,6 +748,180 @@ export const openApiSpec = {
           payment: {
             allOf: [{ $ref: "#/components/schemas/RecordedPayment" }],
             nullable: true,
+          },
+        },
+      },
+      AdminReportSummary: {
+        type: "object",
+        required: [
+          "period",
+          "revenue",
+          "dailyRevenue",
+          "paymentMethods",
+          "orders",
+          "sessions",
+        ],
+        properties: {
+          period: {
+            type: "object",
+            required: [
+              "preset",
+              "startDate",
+              "endDate",
+              "endDateInclusive",
+              "dayCount",
+              "timezone",
+              "timezoneSource",
+              "utcStart",
+              "utcEndExclusive",
+            ],
+            properties: {
+              preset: {
+                type: "string",
+                enum: ["daily", "weekly", "monthly", "custom"],
+                example: "custom",
+              },
+              startDate: { type: "string", format: "date", example: "2026-12-01" },
+              endDate: { type: "string", format: "date", example: "2026-12-04" },
+              endDateInclusive: { type: "boolean", enum: [true], example: true },
+              dayCount: { type: "integer", example: 4 },
+              timezone: { type: "string", example: "America/Toronto" },
+              timezoneSource: {
+                type: "string",
+                enum: ["configured", "default"],
+                example: "default",
+              },
+              utcStart: { type: "string", format: "date-time" },
+              utcEndExclusive: { type: "string", format: "date-time" },
+            },
+          },
+          revenue: {
+            type: "object",
+            required: [
+              "dateBasis",
+              "totalRevenue",
+              "paidPaymentCount",
+              "averagePaymentAmount",
+            ],
+            properties: {
+              dateBasis: {
+                type: "string",
+                example: "Payment.paidAt (PAID payments only)",
+              },
+              totalRevenue: { type: "string", example: "125.50" },
+              paidPaymentCount: { type: "integer", example: 4 },
+              averagePaymentAmount: {
+                type: "string",
+                nullable: true,
+                example: "31.38",
+              },
+            },
+          },
+          dailyRevenue: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["date", "paymentCount", "revenue"],
+              properties: {
+                date: { type: "string", format: "date", example: "2026-12-01" },
+                paymentCount: { type: "integer", example: 2 },
+                revenue: { type: "string", example: "60.00" },
+              },
+            },
+          },
+          paymentMethods: {
+            type: "array",
+            items: {
+              type: "object",
+              required: [
+                "method",
+                "paymentCount",
+                "totalAmount",
+                "percentageOfRevenue",
+              ],
+              properties: {
+                method: {
+                  type: "string",
+                  enum: ["CASH", "CARD", "MOBILE_TRANSFER", "OTHER"],
+                },
+                paymentCount: { type: "integer", example: 3 },
+                totalAmount: { type: "string", example: "100.00" },
+                percentageOfRevenue: { type: "string", example: "79.68" },
+              },
+            },
+          },
+          orders: {
+            type: "object",
+            required: [
+              "dateBasis",
+              "totalOrders",
+              "servedOrders",
+              "cancelledOrders",
+              "byStatus",
+              "daily",
+            ],
+            properties: {
+              dateBasis: { type: "string" },
+              totalOrders: { type: "integer", example: 6 },
+              servedOrders: { type: "integer", example: 4 },
+              cancelledOrders: { type: "integer", example: 1 },
+              byStatus: {
+                type: "object",
+                additionalProperties: { type: "integer" },
+              },
+              daily: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: [
+                    "date",
+                    "orderCount",
+                    "servedCount",
+                    "cancelledCount",
+                  ],
+                  properties: {
+                    date: { type: "string", format: "date" },
+                    orderCount: { type: "integer" },
+                    servedCount: { type: "integer" },
+                    cancelledCount: { type: "integer" },
+                  },
+                },
+              },
+            },
+          },
+          sessions: {
+            type: "object",
+            required: [
+              "periodDateBasis",
+              "openedCount",
+              "closedCount",
+              "currentlyOpenCount",
+              "averageDurationMinutes",
+              "daily",
+            ],
+            properties: {
+              periodDateBasis: { type: "string" },
+              openedCount: { type: "integer", example: 4 },
+              closedCount: { type: "integer", example: 3 },
+              currentlyOpenCount: { type: "integer", example: 1 },
+              averageDurationMinutes: {
+                type: "number",
+                nullable: true,
+                example: 42.5,
+              },
+              daily: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["date", "openedCount", "closedCount"],
+                  properties: {
+                    date: { type: "string", format: "date" },
+                    openedCount: { type: "integer" },
+                    closedCount: { type: "integer" },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -1618,6 +1797,67 @@ export const openApiSpec = {
             description:
               "Session is already closed, has unfinished orders, or lacks a PAID payment.",
           },
+        },
+      },
+    },
+    "/api/admin/reports": {
+      get: {
+        tags: ["Admin Reports"],
+        summary: "Retrieve sales, payment-method, order, and session reports (ADMIN)",
+        description:
+          "Requires `REPORTS_VIEW` (`ADMIN` only; `STAFF` and `KITCHEN` denied) and returns `Cache-Control: no-store`. Aggregates `PAID` payments by `paidAt`, orders by `createdAt`, and sessions by `openedAt`/`closedAt` using business-timezone calendar boundaries (`startDate` and `endDate` inclusive, max 366 days).",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "preset",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: ["daily", "weekly", "monthly", "custom"],
+              default: "daily",
+            },
+          },
+          {
+            name: "startDate",
+            in: "query",
+            schema: { type: "string", format: "date", example: "2026-12-01" },
+          },
+          {
+            name: "endDate",
+            in: "query",
+            schema: { type: "string", format: "date", example: "2026-12-04" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Aggregated admin report for the selected period.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["report"],
+                      properties: {
+                        report: {
+                          $ref: "#/components/schemas/AdminReportSummary",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": {
+            description:
+              "Invalid date format, unpaired startDate/endDate, reversed range, or range exceeding 366 days.",
+          },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN role required)." },
         },
       },
     },

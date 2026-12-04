@@ -35,12 +35,32 @@ const publicEnvSchema = z.object({
  * Future service credentials remain optional during Phase 0 so the app
  * can boot without external services configured.
  */
+function isValidIanaTimeZone(timeZone: string): boolean {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const serverEnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
   DATABASE_URL: optionalUrl("DATABASE_URL"),
   DIRECT_URL: optionalUrl("DIRECT_URL"),
+  BUSINESS_TIMEZONE: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .refine(isValidIanaTimeZone, {
+        message:
+          "BUSINESS_TIMEZONE must be a valid IANA timezone (e.g. America/Toronto)",
+      })
+      .optional(),
+  ),
   AUTH_SECRET: z.preprocess(
     emptyToUndefined,
     z
@@ -92,6 +112,7 @@ function parseServerEnv(): ServerEnv {
     NODE_ENV: process.env.NODE_ENV,
     DATABASE_URL: process.env.DATABASE_URL,
     DIRECT_URL: process.env.DIRECT_URL,
+    BUSINESS_TIMEZONE: process.env.BUSINESS_TIMEZONE,
     AUTH_SECRET: process.env.AUTH_SECRET,
     R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
