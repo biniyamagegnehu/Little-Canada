@@ -13,6 +13,7 @@ interface CloseSessionDialogProps {
   open: boolean;
   onCancel: () => void;
   onClosed: (updated: AdminTableSessionDetailDto) => void;
+  onAlreadyClosed?: (sessionId: string) => void;
 }
 
 export function CloseSessionDialog({
@@ -20,6 +21,7 @@ export function CloseSessionDialog({
   open,
   onCancel,
   onClosed,
+  onAlreadyClosed,
 }: CloseSessionDialogProps) {
   const [isClosing, setIsClosing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -36,6 +38,14 @@ export function CloseSessionDialog({
     try {
       const result = await closeAdminTableSession(session.id);
       if (!result.ok) {
+        if (
+          result.status === 409 &&
+          result.message.toLowerCase().includes("already closed") &&
+          onAlreadyClosed
+        ) {
+          onAlreadyClosed(session.id);
+          return;
+        }
         setErrorMessage(result.message);
         return;
       }

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SessionBillDialog } from "@/features/payments/components/session-bill-dialog";
+import { formatPaymentMethodLabel } from "@/features/payments/payment-client";
 import { CloseSessionDialog } from "@/features/table-sessions/components/close-session-dialog";
 import { OpenSessionDialog } from "@/features/table-sessions/components/open-session-dialog";
 import { SessionDetailDialog } from "@/features/table-sessions/components/session-detail-dialog";
@@ -43,6 +45,8 @@ export function TableSessionManager() {
   const [openDialogVisible, setOpenDialogVisible] = useState(false);
   const [detailSessionId, setDetailSessionId] = useState<string | null>(null);
   const [detailReloadKey, setDetailReloadKey] = useState(0);
+  const [billSessionId, setBillSessionId] = useState<string | null>(null);
+  const [billReloadKey, setBillReloadKey] = useState(0);
   const [closeTarget, setCloseTarget] =
     useState<AdminTableSessionDetailDto | null>(null);
   const [loadingCloseTargetId, setLoadingCloseTargetId] = useState<
@@ -270,6 +274,15 @@ export function TableSessionManager() {
                           >
                             Details
                           </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setBillSessionId(session.id)}
+                          >
+                            {session.status === "OPEN" && !session.payment
+                              ? "Bill & Pay"
+                              : "Bill"}
+                          </Button>
                           {session.status === "OPEN" ? (
                             <Button
                               type="button"
@@ -337,6 +350,16 @@ export function TableSessionManager() {
                       onClick={() => setDetailSessionId(session.id)}
                     >
                       Details
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={() => setBillSessionId(session.id)}
+                    >
+                      {session.status === "OPEN" && !session.payment
+                        ? "Bill & Pay"
+                        : "Bill"}
                     </Button>
                     {session.status === "OPEN" ? (
                       <Button
@@ -406,6 +429,36 @@ export function TableSessionManager() {
         reloadTrigger={detailReloadKey}
         onClose={() => setDetailSessionId(null)}
         onRequestCloseSession={(detail) => setCloseTarget(detail)}
+        onOpenBill={(id) => {
+          setDetailSessionId(null);
+          setBillSessionId(id);
+        }}
+      />
+
+      <SessionBillDialog
+        sessionId={billSessionId}
+        open={Boolean(billSessionId)}
+        reloadTrigger={billReloadKey}
+        onClose={() => setBillSessionId(null)}
+        onPaymentRecorded={({ payment, bill }) => {
+          setFeedback(
+            `Recorded $${payment.amount} (${formatPaymentMethodLabel(payment.method)}) payment for ${bill.tableNumber}.`,
+          );
+          setDetailReloadKey((k) => k + 1);
+          triggerRefresh();
+        }}
+        onRequestCloseSession={(bill) => {
+          void (async () => {
+            const result = await fetchAdminTableSessionDetail(
+              bill.tableSessionId,
+            );
+            if (!result.ok) {
+              setListError(result.message);
+              return;
+            }
+            setCloseTarget(result.data);
+          })();
+        }}
       />
 
       <CloseSessionDialog
@@ -416,6 +469,16 @@ export function TableSessionManager() {
           setCloseTarget(null);
           setFeedback(`Closed session for ${updated.tableNumber}.`);
           setDetailReloadKey((k) => k + 1);
+          setBillReloadKey((k) => k + 1);
+          triggerRefresh();
+        }}
+        onAlreadyClosed={() => {
+          setCloseTarget(null);
+          setFeedback(
+            "This table session was already closed. Refreshed latest status.",
+          );
+          setDetailReloadKey((k) => k + 1);
+          setBillReloadKey((k) => k + 1);
           triggerRefresh();
         }}
       />

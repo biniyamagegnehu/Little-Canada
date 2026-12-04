@@ -19,6 +19,7 @@ interface SessionDetailDialogProps {
   reloadTrigger?: number;
   onClose: () => void;
   onRequestCloseSession: (session: AdminTableSessionDetailDto) => void;
+  onOpenBill?: (sessionId: string) => void;
 }
 
 export function SessionDetailDialog({
@@ -27,6 +28,7 @@ export function SessionDetailDialog({
   reloadTrigger = 0,
   onClose,
   onRequestCloseSession,
+  onOpenBill,
 }: SessionDetailDialogProps) {
   const [detail, setDetail] = useState<AdminTableSessionDetailDto | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -246,6 +248,15 @@ export function SessionDetailDialog({
             <Button type="button" variant="secondary" onClick={onClose}>
               Close Window
             </Button>
+            {detail && onOpenBill ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onOpenBill(detail.id)}
+              >
+                {detail.status === "OPEN" ? "Bill & Payment" : "View Bill"}
+              </Button>
+            ) : null}
             {detail && detail.status === "OPEN" ? (
               <Button
                 type="button"
