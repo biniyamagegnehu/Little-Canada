@@ -69,3 +69,45 @@ export const createOrderSchema = z
 
 export type CreateOrderItemInput = z.infer<typeof createOrderItemSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+export const orderIdParamSchema = z
+  .string()
+  .trim()
+  .min(1, "Order ID is required.")
+  .max(64, "Order ID is too long.");
+
+export const trackingTokenParamSchema = z
+  .string()
+  .trim()
+  .min(16, "Invalid tracking token.")
+  .max(128, "Invalid tracking token.")
+  .regex(/^[A-Za-z0-9_-]+$/, "Invalid tracking token.");
+
+export const listKitchenOrdersQuerySchema = z.object({
+  status: z
+    .enum(["ACTIVE", "ALL", "RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"])
+    .default("ACTIVE"),
+  tableId: z.string().trim().min(1).max(64).optional(),
+  tableNumber: z.string().trim().min(1).max(40).optional(),
+  updatedAfter: z.string().datetime().optional(),
+  sort: z.enum(["asc", "desc"]).default("asc"),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const updateOrderStatusSchema = z
+  .object({
+    status: z.enum(["RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"]),
+    reason: z
+      .string()
+      .trim()
+      .min(1, "Cancellation reason cannot be empty.")
+      .max(300, "Reason cannot exceed 300 characters.")
+      .optional(),
+  })
+  .strict();
+
+export type ListKitchenOrdersQuery = z.infer<
+  typeof listKitchenOrdersQuerySchema
+>;
+export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;

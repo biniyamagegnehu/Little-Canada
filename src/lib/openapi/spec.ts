@@ -47,6 +47,11 @@ export const openApiSpec = {
         "Public customer order submission endpoint (no staff authentication required)",
     },
     {
+      name: "Kitchen",
+      description:
+        "Kitchen order retrieval (ORDERS_VIEW) and status updates (KITCHEN_OPERATIONS)",
+    },
+    {
       name: "Admin Table Sessions",
       description:
         "Dining table session lifecycle management (ADMIN or STAFF role required)",
@@ -416,6 +421,96 @@ export const openApiSpec = {
             description:
               "Private bearer credential returned only when the order is issued (or on safe idempotent replay).",
           },
+        },
+      },
+      CustomerOrderTracking: {
+        type: "object",
+        required: [
+          "orderNumber",
+          "tableNumber",
+          "status",
+          "items",
+          "totalAmount",
+          "createdAt",
+          "updatedAt",
+          "servedAt",
+          "cancelledAt",
+        ],
+        properties: {
+          orderNumber: { type: "string", example: "ORD-20261204-A1B2C3" },
+          tableNumber: { type: "string", example: "Table 1" },
+          status: {
+            type: "string",
+            enum: ["RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"],
+          },
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["productName", "quantity"],
+              properties: {
+                productName: { type: "string", example: "Maple Latte" },
+                quantity: { type: "integer", example: 2 },
+              },
+            },
+          },
+          totalAmount: { type: "string", example: "11.00" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          servedAt: { type: "string", format: "date-time", nullable: true },
+          cancelledAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      KitchenOrderSummary: {
+        type: "object",
+        required: [
+          "id",
+          "orderNumber",
+          "tableNumber",
+          "status",
+          "notes",
+          "items",
+          "createdAt",
+          "updatedAt",
+          "servedAt",
+          "cancelledAt",
+        ],
+        properties: {
+          id: { type: "string" },
+          orderNumber: { type: "string", example: "ORD-20261204-A1B2C3" },
+          tableNumber: { type: "string", example: "Table 1" },
+          status: {
+            type: "string",
+            enum: ["RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"],
+          },
+          notes: { type: "string", nullable: true },
+          items: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["productName", "quantity"],
+              properties: {
+                productName: { type: "string", example: "Maple Latte" },
+                quantity: { type: "integer", example: 2 },
+              },
+            },
+          },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          servedAt: { type: "string", format: "date-time", nullable: true },
+          cancelledAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      UpdateOrderStatusRequest: {
+        type: "object",
+        required: ["status"],
+        additionalProperties: false,
+        properties: {
+          status: {
+            type: "string",
+            enum: ["RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"],
+          },
+          reason: { type: "string", minLength: 1, maxLength: 300 },
         },
       },
       OpenTableSessionRequest: {
@@ -1302,6 +1397,164 @@ export const openApiSpec = {
               "Inactive table, no OPEN session, inactive/unavailable product, or Idempotency-Key payload conflict.",
           },
           "500": { description: "Internal server error." },
+        },
+      },
+    },
+    "/api/orders/track/{token}": {
+      get: {
+        tags: ["Public Orders"],
+        summary: "Track a customer order by private tracking token",
+        description:
+          "Public endpoint (no authentication required). Hashes the supplied tracking token with SHA-256 and returns customer-safe order details without exposing database IDs or tracking hashes.",
+        security: [],
+        parameters: [
+          {
+            name: "token",
+            in: "path",
+            required: true,
+            schema: { type: "string", minLength: 16, maxLength: 128 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Customer-safe order status and items.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["order"],
+                      properties: {
+                        order: {
+                          $ref: "#/components/schemas/CustomerOrderTracking",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid tracking token format." },
+          "404": { description: "Order not found." },
+        },
+      },
+    },
+    "/api/kitchen/orders": {
+      get: {
+        tags: ["Kitchen"],
+        summary: "List orders for kitchen processing (ADMIN, STAFF, KITCHEN)",
+        description:
+          "Requires `ORDERS_VIEW` (`ADMIN`, `STAFF`, `KITCHEN`). Defaults to active kitchen statuses (`RECEIVED`, `PREPARING`, `READY`) ordered oldest-first, and supports `updatedAfter` for polling.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "status",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: [
+                "ACTIVE",
+                "ALL",
+                "RECEIVED",
+                "PREPARING",
+                "READY",
+                "SERVED",
+                "CANCELLED",
+              ],
+              default: "ACTIVE",
+            },
+          },
+          { name: "tableId", in: "query", schema: { type: "string" } },
+          { name: "tableNumber", in: "query", schema: { type: "string" } },
+          {
+            name: "updatedAfter",
+            in: "query",
+            schema: { type: "string", format: "date-time" },
+          },
+          {
+            name: "sort",
+            in: "query",
+            schema: { type: "string", enum: ["asc", "desc"], default: "asc" },
+          },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+          },
+        ],
+        responses: {
+          "200": { description: "Paginated kitchen orders." },
+          "400": { description: "Invalid query parameters." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden." },
+        },
+      },
+    },
+    "/api/kitchen/orders/{id}/status": {
+      patch: {
+        tags: ["Kitchen"],
+        summary: "Transition an order status (ADMIN, KITCHEN)",
+        description:
+          "Requires `KITCHEN_OPERATIONS` (`ADMIN`, `KITCHEN`; `STAFF` denied) and same-origin protection. Enforces `RECEIVED -> PREPARING -> READY -> SERVED` and valid cancellation (`RECEIVED/PREPARING -> CANCELLED`) with atomic optimistic status matching.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateOrderStatusRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Order status updated.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["order"],
+                      properties: {
+                        order: {
+                          $ref: "#/components/schemas/KitchenOrderSummary",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid order ID or request body." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Order not found." },
+          "409": {
+            description:
+              "Invalid status transition or concurrent status modification conflict.",
+          },
         },
       },
     },
