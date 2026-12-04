@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { Button } from "@/components/ui/button";
+import { CustomerOrderTracker } from "@/features/orders/components/customer-order-tracker";
 import { OrderConfirmationView } from "@/features/orders/components/order-confirmation-view";
 import { OrderReviewDialog } from "@/features/orders/components/order-review-dialog";
 import {
@@ -65,6 +66,7 @@ export function CustomerOrderExperience({
   // Short-lived in-memory confirmation (trackingToken stays only in React state)
   const [confirmedOrder, setConfirmedOrder] =
     useState<CustomerOrderDto | null>(null);
+  const [isTrackingConfirmed, setIsTrackingConfirmed] = useState(false);
 
   // Isolate cart and idempotency key if qrToken route changes
   useEffect(() => {
@@ -75,6 +77,7 @@ export function CustomerOrderExperience({
       );
       setIdempotencyKey(generateClientIdempotencyKey());
       setConfirmedOrder(null);
+      setIsTrackingConfirmed(false);
       setReviewOpen(false);
       setSubmitError(null);
       setPriceChanges([]);
@@ -239,6 +242,7 @@ export function CustomerOrderExperience({
 
   function handleStartNewOrder() {
     setConfirmedOrder(null);
+    setIsTrackingConfirmed(false);
     setCart(createEmptyCart(qrToken));
     setIdempotencyKey(generateClientIdempotencyKey());
     setSubmitError(null);
@@ -319,10 +323,19 @@ export function CustomerOrderExperience({
             </Button>
           </section>
         ) : confirmedOrder ? (
-          <OrderConfirmationView
-            order={confirmedOrder}
-            onStartNewOrder={handleStartNewOrder}
-          />
+          isTrackingConfirmed ? (
+            <CustomerOrderTracker
+              token={confirmedOrder.trackingToken}
+              embedded
+              onStartNewOrder={handleStartNewOrder}
+            />
+          ) : (
+            <OrderConfirmationView
+              order={confirmedOrder}
+              onTrackOrder={() => setIsTrackingConfirmed(true)}
+              onStartNewOrder={handleStartNewOrder}
+            />
+          )
         ) : (
           <>
             {cartNotice ? (

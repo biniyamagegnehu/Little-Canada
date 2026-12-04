@@ -7,11 +7,13 @@ import type { CustomerOrderDto } from "@/features/orders/types";
 interface OrderConfirmationViewProps {
   order: CustomerOrderDto;
   onStartNewOrder: () => void;
+  onTrackOrder?: () => void;
 }
 
 export function OrderConfirmationView({
   order,
   onStartNewOrder,
+  onTrackOrder,
 }: OrderConfirmationViewProps) {
   return (
     <section
@@ -115,14 +117,26 @@ export function OrderConfirmationView({
           open.
         </p>
 
-        <Button
-          type="button"
-          variant="primary"
-          className="h-12 w-full text-base"
-          onClick={onStartNewOrder}
-        >
-          Start Another Order
-        </Button>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          {onTrackOrder ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-12 flex-1 text-base"
+              onClick={onTrackOrder}
+            >
+              Track Order Status
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="primary"
+            className="h-12 flex-1 text-base"
+            onClick={onStartNewOrder}
+          >
+            Start Another Order
+          </Button>
+        </div>
       </div>
     </section>
   );

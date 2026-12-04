@@ -1,34 +1,36 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { getCurrentUser } from "@/features/auth/auth";
+import { KitchenDashboard } from "@/features/orders/components/kitchen-dashboard";
 
 export const metadata: Metadata = {
   title: "Kitchen Orders",
 };
 
-export default async function KitchenOverviewPage() {
+async function KitchenDashboardLoader() {
   const user = await getCurrentUser();
+  const canManageStatus =
+    user?.role === "ADMIN" || user?.role === "KITCHEN";
 
   return (
-    <section className="mx-auto max-w-4xl space-y-6">
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-xs font-semibold tracking-wide text-[#D80621] uppercase">
-          Kitchen Display
-        </p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#222222]">
-          Kitchen Orders
-        </h1>
-        {user ? (
-          <p className="mt-2 text-sm text-[#6B7280]">
-            Signed in as{" "}
-            <span className="font-semibold text-[#222222]">{user.name}</span> (
-            {user.role})
-          </p>
-        ) : null}
-        <p className="mt-4 text-sm leading-relaxed text-[#6B7280]">
-          Live kitchen order queues and preparation status controls will be
-          implemented in upcoming phases.
-        </p>
-      </div>
-    </section>
+    <KitchenDashboard
+      canManageStatus={canManageStatus}
+      staffName={user?.name}
+      staffRole={user?.role}
+    />
+  );
+}
+
+export default function KitchenOverviewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280] shadow-sm">
+          Loading kitchen dashboard...
+        </div>
+      }
+    >
+      <KitchenDashboardLoader />
+    </Suspense>
   );
 }
