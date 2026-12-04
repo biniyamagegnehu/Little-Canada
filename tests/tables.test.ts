@@ -282,33 +282,60 @@ describe("Phase 4.1 — Table & QR Management Backend", () => {
     const inactiveTable = (await inactiveRes.json()).data.table;
     createdTableIds.push(inactiveTable.id);
 
-    // Valid active table (no auth cookie) -> 200, canProceed: true, no id/sessions
-    const verifyActive = await verifyTableGet(
+    // Valid active table without open session -> 200, canOrder: false, status: NO_OPEN_SESSION
+    const verifyNoSession = await verifyTableGet(
       makeRequest(`/api/tables/verify?qrToken=${encodeURIComponent(activeTable.qrToken)}`),
     );
-    assert.equal(verifyActive.status, 200);
-    const activeJson = await verifyActive.json();
-    assert.deepEqual(activeJson.data, {
-      tableNumber: `PubA-${suffix}`,
-      isActive: true,
-      canProceed: true,
-      status: "ACTIVE",
-    });
-    assert.equal("id" in activeJson.data, false);
-    assert.equal("qrToken" in activeJson.data, false);
+    assert.equal(verifyNoSession.status, 200);
+    const noSessionJson = await verifyNoSession.json();
+    assert.equal(noSessionJson.data.tableNumber, `PubA-${suffix}`);
+    assert.equal(noSessionJson.data.isActive, true);
+    assert.equal(noSessionJson.data.hasOpenSession, false);
+    assert.equal(noSessionJson.data.canOrder, false);
+    assert.equal(noSessionJson.data.canProceed, false);
+    assert.equal(noSessionJson.data.status, "NO_OPEN_SESSION");
+    assert.equal("id" in noSessionJson.data, false);
+    assert.equal("qrToken" in noSessionJson.data, false);
 
-    // Inactive table -> 200, canProceed: false, status: INACTIVE
+    // Open a session -> 200, canOrder: true, status: AVAILABLE
+    const openSession = await prisma.tableSession.create({
+      data: {
+        tableId: activeTable.id,
+        status: "OPEN",
+        openedById: createdUserIds[0]!,
+      },
+    });
+    try {
+      const verifyActive = await verifyTableGet(
+        makeRequest(`/api/tables/verify?qrToken=${encodeURIComponent(activeTable.qrToken)}`),
+      );
+      assert.equal(verifyActive.status, 200);
+      const activeJson = await verifyActive.json();
+      assert.equal(activeJson.data.tableNumber, `PubA-${suffix}`);
+      assert.equal(activeJson.data.isActive, true);
+      assert.equal(activeJson.data.hasOpenSession, true);
+      assert.equal(activeJson.data.canOrder, true);
+      assert.equal(activeJson.data.canProceed, true);
+      assert.equal(activeJson.data.status, "AVAILABLE");
+      assert.equal("id" in activeJson.data, false);
+      assert.equal("qrToken" in activeJson.data, false);
+      assert.equal("sessionId" in activeJson.data, false);
+    } finally {
+      await prisma.tableSession.delete({ where: { id: openSession.id } });
+    }
+
+    // Inactive table -> 200, canOrder: false, status: INACTIVE
     const verifyInactive = await verifyTableGet(
       makeRequest(`/api/tables/verify?qrToken=${encodeURIComponent(inactiveTable.qrToken)}`),
     );
     assert.equal(verifyInactive.status, 200);
     const inactiveJson = await verifyInactive.json();
-    assert.deepEqual(inactiveJson.data, {
-      tableNumber: `PubI-${suffix}`,
-      isActive: false,
-      canProceed: false,
-      status: "INACTIVE",
-    });
+    assert.equal(inactiveJson.data.tableNumber, `PubI-${suffix}`);
+    assert.equal(inactiveJson.data.isActive, false);
+    assert.equal(inactiveJson.data.hasOpenSession, false);
+    assert.equal(inactiveJson.data.canOrder, false);
+    assert.equal(inactiveJson.data.canProceed, false);
+    assert.equal(inactiveJson.data.status, "INACTIVE");
 
     // Unknown QR -> 404; missing QR -> 400
     assert.equal(
