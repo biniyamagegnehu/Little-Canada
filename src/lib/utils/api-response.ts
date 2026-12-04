@@ -4,6 +4,22 @@ import { AppError } from "@/lib/errors/app-error";
 import { formatZodIssues } from "@/lib/validations/common";
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/api";
 
+const NO_CACHE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  Vary: "Cookie",
+} as const;
+
+/**
+ * Applies `no-store` cache-control headers to sensitive staff/session responses.
+ */
+export function applyNoCacheHeaders<T extends Response>(response: T): T {
+  Object.entries(NO_CACHE_HEADERS).forEach(([key, value]) => {
+    response.headers.set(key, value);
+  });
+  return response;
+}
+
 /**
  * Safely parses a JSON request body, throwing `BAD_REQUEST` (400) on malformed JSON.
  */

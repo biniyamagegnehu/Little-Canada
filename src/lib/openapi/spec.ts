@@ -56,6 +56,11 @@ export const openApiSpec = {
       description:
         "Dining table session lifecycle management (ADMIN or STAFF role required)",
     },
+    {
+      name: "Admin Payments",
+      description:
+        "Table session bill calculation, offline payment recording, and payment retrieval (PAYMENTS_AND_CLOSING: ADMIN or STAFF)",
+    },
   ],
   components: {
     securitySchemes: {
@@ -576,6 +581,168 @@ export const openApiSpec = {
               },
               paidAt: { type: "string", format: "date-time", nullable: true },
             },
+          },
+        },
+      },
+      RecordPaymentRequest: {
+        type: "object",
+        required: ["method"],
+        additionalProperties: false,
+        properties: {
+          method: {
+            type: "string",
+            enum: ["CASH", "CARD", "MOBILE_TRANSFER", "OTHER"],
+            example: "CARD",
+          },
+          reference: {
+            type: "string",
+            nullable: true,
+            maxLength: 120,
+            example: "POS-TERM-0419",
+          },
+        },
+      },
+      RecordedPayment: {
+        type: "object",
+        required: [
+          "id",
+          "tableSessionId",
+          "amount",
+          "method",
+          "status",
+          "reference",
+          "recordedBy",
+          "paidAt",
+          "createdAt",
+        ],
+        properties: {
+          id: { type: "string", example: "cm_pay_example123" },
+          tableSessionId: { type: "string", example: "cm_sess_example123" },
+          amount: { type: "string", example: "31.50" },
+          method: {
+            type: "string",
+            enum: ["CASH", "CARD", "MOBILE_TRANSFER", "OTHER"],
+            example: "CARD",
+          },
+          status: {
+            type: "string",
+            enum: ["PENDING", "PAID", "FAILED", "REFUNDED"],
+            example: "PAID",
+          },
+          reference: {
+            type: "string",
+            nullable: true,
+            example: "POS-TERM-0419",
+          },
+          recordedBy: {
+            type: "object",
+            required: ["id", "name"],
+            properties: {
+              id: { type: "string", example: "cm_staff_example123" },
+              name: { type: "string", example: "Alex Staff" },
+            },
+          },
+          paidAt: { type: "string", format: "date-time", nullable: true },
+          createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      BillOrderItem: {
+        type: "object",
+        required: ["id", "productName", "quantity", "unitPrice", "lineTotal"],
+        properties: {
+          id: { type: "string", example: "cm_item_example123" },
+          productName: { type: "string", example: "Classic Poutine" },
+          quantity: { type: "integer", example: 2 },
+          unitPrice: { type: "string", example: "10.50" },
+          lineTotal: { type: "string", example: "21.00" },
+        },
+      },
+      BillOrderSummary: {
+        type: "object",
+        required: [
+          "id",
+          "orderNumber",
+          "status",
+          "notes",
+          "itemCount",
+          "totalAmount",
+          "includedInBill",
+          "items",
+          "createdAt",
+          "servedAt",
+          "cancelledAt",
+        ],
+        properties: {
+          id: { type: "string", example: "cm_ord_example123" },
+          orderNumber: { type: "string", example: "ORD-20261204-A1B2C3" },
+          status: {
+            type: "string",
+            enum: ["RECEIVED", "PREPARING", "READY", "SERVED", "CANCELLED"],
+            example: "SERVED",
+          },
+          notes: { type: "string", nullable: true },
+          itemCount: { type: "integer", example: 2 },
+          totalAmount: { type: "string", example: "31.50" },
+          includedInBill: { type: "boolean", example: true },
+          items: {
+            type: "array",
+            items: { $ref: "#/components/schemas/BillOrderItem" },
+          },
+          createdAt: { type: "string", format: "date-time" },
+          servedAt: { type: "string", format: "date-time", nullable: true },
+          cancelledAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      SessionBillSummary: {
+        type: "object",
+        required: [
+          "tableSessionId",
+          "tableId",
+          "tableNumber",
+          "tableIsActive",
+          "sessionStatus",
+          "openedAt",
+          "closedAt",
+          "orders",
+          "payableOrderCount",
+          "cancelledOrderCount",
+          "unfinishedOrderCount",
+          "totalAmountDue",
+          "paymentStatus",
+          "canRecordPayment",
+          "canCloseSession",
+          "payment",
+        ],
+        properties: {
+          tableSessionId: { type: "string", example: "cm_sess_example123" },
+          tableId: { type: "string", example: "cm_tbl_example123" },
+          tableNumber: { type: "string", example: "Table 04" },
+          tableIsActive: { type: "boolean", example: true },
+          sessionStatus: {
+            type: "string",
+            enum: ["OPEN", "CLOSED"],
+            example: "OPEN",
+          },
+          openedAt: { type: "string", format: "date-time" },
+          closedAt: { type: "string", format: "date-time", nullable: true },
+          orders: {
+            type: "array",
+            items: { $ref: "#/components/schemas/BillOrderSummary" },
+          },
+          payableOrderCount: { type: "integer", example: 1 },
+          cancelledOrderCount: { type: "integer", example: 0 },
+          unfinishedOrderCount: { type: "integer", example: 0 },
+          totalAmountDue: { type: "string", example: "31.50" },
+          paymentStatus: {
+            type: "string",
+            enum: ["UNPAID", "PENDING", "PAID", "FAILED", "REFUNDED"],
+            example: "UNPAID",
+          },
+          canRecordPayment: { type: "boolean", example: true },
+          canCloseSession: { type: "boolean", example: false },
+          payment: {
+            allOf: [{ $ref: "#/components/schemas/RecordedPayment" }],
+            nullable: true,
           },
         },
       },
@@ -1306,12 +1473,132 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/admin/table-sessions/{id}/payments": {
+      get: {
+        tags: ["Admin Payments"],
+        summary: "Retrieve session bill and payment details (ADMIN, STAFF)",
+        description:
+          "Requires `PAYMENTS_AND_CLOSING` (`ADMIN` or `STAFF`; `KITCHEN` denied) and returns `Cache-Control: no-store`. Calculates the authoritative session bill from persisted `OrderItem` price snapshots, excludes `CANCELLED` orders from `totalAmountDue`, and includes recorded payment details when available.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Authoritative session bill and payment summary.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["bill"],
+                      properties: {
+                        bill: {
+                          $ref: "#/components/schemas/SessionBillSummary",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid session ID." },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden (ADMIN or STAFF role required)." },
+          "404": { description: "Table session not found." },
+        },
+      },
+      post: {
+        tags: ["Admin Payments"],
+        summary: "Record one full payment for an OPEN table session (ADMIN, STAFF)",
+        description:
+          "Requires `PAYMENTS_AND_CLOSING` (`ADMIN` or `STAFF`), same-origin CSRF protection, and returns `Cache-Control: no-store`. Computes the payable total strictly on the server from non-cancelled `OrderItem` snapshots, rejects client-supplied amounts/statuses/staff IDs, records one full `PAID` payment (`PAYMENT_RECORDED` audit log), and supports optional `Idempotency-Key` safe retries.",
+        security: [{ staffSessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+          {
+            name: "Idempotency-Key",
+            in: "header",
+            required: false,
+            schema: { type: "string", minLength: 8, maxLength: 128 },
+            description:
+              "Optional retry key so an interrupted request with identical payload replays safely without creating a duplicate payment.",
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/RecordPaymentRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Full payment recorded with status PAID.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["success", "data"],
+                  properties: {
+                    success: { type: "boolean", enum: [true], example: true },
+                    data: {
+                      type: "object",
+                      required: ["payment", "bill"],
+                      properties: {
+                        payment: {
+                          $ref: "#/components/schemas/RecordedPayment",
+                        },
+                        bill: {
+                          $ref: "#/components/schemas/SessionBillSummary",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "200": {
+            description:
+              "Safe idempotent replay of an identical prior payment request.",
+          },
+          "400": {
+            description:
+              "Validation error (invalid method, disallowed fields such as amount/status, or invalid Idempotency-Key).",
+          },
+          "401": { description: "Authentication required." },
+          "403": { description: "Forbidden or CSRF rejection." },
+          "404": { description: "Table session not found." },
+          "409": {
+            description:
+              "Session is already closed, payment already exists, payable total is $0.00, or Idempotency-Key payload conflict.",
+          },
+        },
+      },
+    },
     "/api/admin/table-sessions/{id}/close": {
       post: {
-        tags: ["Admin Table Sessions"],
+        tags: ["Admin Table Sessions", "Admin Payments"],
         summary: "Close a table session (ADMIN, STAFF)",
         description:
-          "Transactionally closes an `OPEN` session after verifying all orders are `SERVED` or `CANCELLED` and a `PAID` payment record exists.",
+          "Requires `PAYMENTS_AND_CLOSING` (`ADMIN` or `STAFF`), same-origin CSRF protection, and returns `Cache-Control: no-store`. Transactionally locks the session row, verifies it is `OPEN`, all orders are `SERVED` or `CANCELLED`, and a `PAID` payment exists, then records `closedBy`, `closedAt`, and a `TABLE_SESSION_CLOSED` audit log.",
         security: [{ staffSessionCookie: [] }],
         parameters: [
           {
@@ -1323,6 +1610,7 @@ export const openApiSpec = {
         ],
         responses: {
           "200": { description: "Table session closed." },
+          "400": { description: "Invalid session ID." },
           "401": { description: "Authentication required." },
           "403": { description: "Forbidden or CSRF rejection." },
           "404": { description: "Table session not found." },

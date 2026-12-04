@@ -257,16 +257,31 @@ export async function closeTableSession(
   prismaClient: PrismaClient = getPrismaClient(),
 ): Promise<AdminTableSessionDetailDto> {
   await prismaClient.$transaction(async (tx) => {
+    // Lock the parent TableSession row first (consistent with submitCustomerOrder
+    // and recordSessionPayment) so concurrent order submissions, payment recording,
+    // and closure requests serialize cleanly without deadlocks.
+    const lockedSessions = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "table_sessions"
+      WHERE "id" = ${sessionId}
+      FOR UPDATE
+    `;
+
+    if (lockedSessions.length === 0) {
+      throw new AppError("Table session not found.", "NOT_FOUND", 404);
+    }
+
     const session = await tx.tableSession.findUnique({
       where: { id: sessionId },
       select: {
         id: true,
+        tableId: true,
         status: true,
         orders: {
           select: { id: true, status: true },
         },
         payment: {
-          select: { id: true, status: true },
+          select: { id: true, status: true, amount: true, method: true },
         },
       },
     });
@@ -299,12 +314,14 @@ export async function closeTableSession(
       );
     }
 
+    const closedAt = new Date();
+
     // Conditional update ensures concurrent close requests cannot double-close
     const updated = await tx.tableSession.updateMany({
       where: { id: sessionId, status: "OPEN" },
       data: {
         status: "CLOSED",
-        closedAt: new Date(),
+        closedAt,
         closedById: staffUserId,
       },
     });
@@ -312,6 +329,24 @@ export async function closeTableSession(
     if (updated.count === 0) {
       throw new AppError("Table session is already closed.", "CONFLICT", 409);
     }
+
+    await tx.auditLog.create({
+      data: {
+        userId: staffUserId,
+        action: "TABLE_SESSION_CLOSED",
+        entityType: "TableSession",
+        entityId: sessionId,
+        metadata: {
+          tableSessionId: sessionId,
+          tableId: session.tableId,
+          paymentId: session.payment.id,
+          amount: session.payment.amount.toFixed(2),
+          method: session.payment.method,
+          closedAt: closedAt.toISOString(),
+          staffUserId,
+        },
+      },
+    });
   });
 
   return getTableSessionById(sessionId, prismaClient);
