@@ -70,28 +70,29 @@ export function StaffLoginForm() {
   if (authenticatedUser) {
     return (
       <div className="space-y-5" data-testid="login-success-state">
-        <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] p-4">
-          <p className="text-xs font-semibold tracking-wide text-[#D80621] uppercase">
+        <div className="rounded-xl border border-lc-border bg-lc-surface-elevated p-4">
+          <p className="text-xs font-semibold tracking-wide text-lc-primary uppercase">
             Signed in
           </p>
-          <p className="mt-1 text-base font-semibold text-[#222222]">
+          <p className="mt-1 text-base font-semibold text-lc-text">
             {authenticatedUser.name}
           </p>
-          <p className="text-sm text-[#6B7280]">{authenticatedUser.email}</p>
-          <p className="mt-2 inline-block rounded bg-white px-2 py-0.5 text-xs font-medium text-[#222222] ring-1 ring-[#E5E7EB]">
+          <p className="text-sm text-lc-text-secondary">
+            {authenticatedUser.email}
+          </p>
+          <p className="mt-2 inline-block rounded-md border border-lc-border bg-lc-surface px-2.5 py-0.5 text-xs font-medium text-lc-text">
             Role: {authenticatedUser.role}
           </p>
         </div>
 
-        <p className="text-xs leading-relaxed text-[#6B7280]">
-          Your staff session is active. Protected staff workspace routes will be
-          connected in the next phase.
+        <p className="text-xs leading-relaxed text-lc-text-secondary">
+          Your staff session is active. Redirecting to your workspace...
         </p>
 
         <Button
           type="button"
           variant="secondary"
-          className="w-full"
+          className="h-11 w-full"
           onClick={handleSignOut}
         >
           Sign out
@@ -103,10 +104,10 @@ export function StaffLoginForm() {
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-[#222222]">
+        <h1 className="text-xl font-semibold tracking-tight text-lc-text">
           Welcome back
         </h1>
-        <p className="mt-1 text-sm text-[#6B7280]">
+        <p className="mt-1 text-sm text-lc-text-secondary">
           Sign in to your staff account
         </p>
       </div>
@@ -114,7 +115,7 @@ export function StaffLoginForm() {
       {formError ? (
         <div
           role="alert"
-          className="rounded-lg border border-[#D80621]/30 bg-[#D80621]/5 px-3.5 py-2.5 text-sm font-medium text-[#D80621]"
+          className="rounded-xl border border-lc-danger-border bg-lc-danger-bg px-3.5 py-2.5 text-sm font-medium text-lc-danger"
         >
           {formError}
         </div>
@@ -134,12 +135,13 @@ export function StaffLoginForm() {
           hasError={Boolean(fieldErrors.email)}
           aria-describedby={fieldErrors.email ? "staff-email-error" : undefined}
           disabled={isSubmitting}
+          className="h-11"
         />
         {fieldErrors.email ? (
           <p
             id="staff-email-error"
             role="alert"
-            className="text-xs font-medium text-[#D80621]"
+            className="text-xs font-medium text-lc-danger"
           >
             {fieldErrors.email}
           </p>
@@ -163,7 +165,7 @@ export function StaffLoginForm() {
               fieldErrors.password ? "staff-password-error" : undefined
             }
             disabled={isSubmitting}
-            className="pr-16"
+            className="h-11 pr-16"
           />
           <button
             type="button"
@@ -171,7 +173,7 @@ export function StaffLoginForm() {
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
             disabled={isSubmitting}
-            className="absolute inset-y-1 right-1.5 rounded px-2.5 text-xs font-medium text-[#6B7280] hover:bg-white hover:text-[#222222] focus-visible:outline-2 focus-visible:outline-[#D80621] disabled:opacity-60"
+            className="absolute inset-y-1.5 right-1.5 rounded-md px-2.5 text-xs font-medium text-lc-text-secondary transition-colors hover:bg-lc-surface-elevated hover:text-lc-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary disabled:opacity-60"
           >
             {showPassword ? "Hide" : "Show"}
           </button>
@@ -180,18 +182,18 @@ export function StaffLoginForm() {
           <p
             id="staff-password-error"
             role="alert"
-            className="text-xs font-medium text-[#D80621]"
+            className="text-xs font-medium text-lc-danger"
           >
             {fieldErrors.password}
           </p>
         ) : null}
       </div>
 
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+      <Button type="submit" disabled={isSubmitting} className="h-11 w-full">
         {isSubmitting ? "Signing in..." : "Sign in"}
       </Button>
 
-      <p className="border-t border-[#E5E7EB] pt-4 text-center text-xs text-[#6B7280]">
+      <p className="border-t border-lc-border pt-4 text-center text-xs text-lc-text-secondary">
         Authorized staff only
       </p>
     </form>
