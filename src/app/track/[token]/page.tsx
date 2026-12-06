@@ -19,7 +19,7 @@ export default function TrackOrderPage({ params }: TrackOrderPageProps) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F5F5F5] text-sm text-[#6B7280]">
+        <div className="flex min-h-screen items-center justify-center bg-lc-bg text-sm text-lc-text-secondary">
           Loading order tracker...
         </div>
       }

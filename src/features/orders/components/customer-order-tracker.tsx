@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   fetchCustomerOrderTracking,
@@ -155,26 +157,29 @@ export function CustomerOrderTracker({
   const content = (
     <div className="mx-auto w-full max-w-xl space-y-5">
       {isLoading ? (
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm">
-          <p className="text-sm font-medium text-[#6B7280]">
+        <section className="rounded-2xl border border-lc-border bg-lc-surface p-8 text-center shadow-sm">
+          <p className="text-sm font-medium text-lc-text-secondary">
             Loading your order status...
           </p>
         </section>
       ) : fatalError ? (
         <section
           role="alert"
-          className="space-y-4 rounded-2xl border border-[#D80621]/30 bg-white p-6 text-center shadow-sm"
+          className="space-y-4 rounded-2xl border border-lc-danger-border bg-lc-surface p-6 text-center shadow-sm"
         >
-          <h1 className="text-xl font-bold text-[#222222]">
+          <h1 className="text-xl font-bold text-lc-text">
             {fatalError.status === 400 || fatalError.status === 404
               ? "Order Not Found"
               : "Unable to Load Order"}
           </h1>
-          <p className="text-sm text-[#6B7280]">{fatalError.message}</p>
+          <p className="text-sm text-lc-text-secondary">
+            {fatalError.message}
+          </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Button
               type="button"
               variant="primary"
+              className="h-11"
               onClick={() => void loadOrder(false)}
             >
               Try Again
@@ -183,6 +188,7 @@ export function CustomerOrderTracker({
               <Button
                 type="button"
                 variant="secondary"
+                className="h-11"
                 onClick={onStartNewOrder}
               >
                 Back to Ordering
@@ -191,53 +197,57 @@ export function CustomerOrderTracker({
           </div>
         </section>
       ) : order && statusInfo ? (
-        <section className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-lc-border bg-lc-surface shadow-sm">
           <div
             aria-hidden="true"
             className={`h-1.5 w-full ${
               order.status === "CANCELLED"
-                ? "bg-[#D80621]"
+                ? "bg-lc-danger"
                 : order.status === "SERVED"
-                  ? "bg-[#166534]"
-                  : "bg-[#D80621]"
+                  ? "bg-lc-success"
+                  : "bg-lc-primary"
             }`}
           />
           <div className="space-y-5 p-5 sm:p-6">
             {/* Header */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-lc-text-secondary">
                   {order.tableNumber}
                 </p>
-                <h1 className="mt-0.5 font-mono text-xl font-bold text-[#222222]">
+                <h1 className="mt-0.5 font-mono text-xl font-bold text-lc-text">
                   {order.orderNumber}
                 </h1>
               </div>
 
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+              <Badge
+                variant={
                   order.status === "CANCELLED"
-                    ? "border-[#D80621]/30 bg-[#D80621]/10 text-[#D80621]"
+                    ? "danger"
                     : order.status === "SERVED"
-                      ? "border-[#166534]/25 bg-[#166534]/10 text-[#166534]"
-                      : "border-[#D80621]/25 bg-[#D80621]/5 text-[#D80621]"
-                }`}
+                      ? "success"
+                      : order.status === "READY"
+                        ? "info"
+                        : "warning"
+                }
               >
                 <span aria-hidden="true">{statusInfo.symbol}</span>
                 <span>{statusInfo.label}</span>
-              </span>
+              </Badge>
             </div>
 
-            <p className="text-sm text-[#4B5563]">{statusInfo.description}</p>
+            <p className="text-sm text-lc-text-secondary">
+              {statusInfo.description}
+            </p>
 
             {/* Progress Indicator (Normal Lifecycle) vs Cancelled Terminal Notice */}
             {order.status === "CANCELLED" ? (
               <div
                 role="status"
-                className="rounded-xl border border-[#D80621]/30 bg-[#D80621]/5 p-4 text-sm text-[#D80621]"
+                className="rounded-xl border border-lc-danger-border bg-lc-danger-bg p-4 text-sm text-lc-danger"
               >
                 <p className="font-semibold">Order Cancelled</p>
-                <p className="mt-1 text-xs text-[#4B5563]">
+                <p className="mt-1 text-xs text-lc-text-secondary">
                   Cancelled at {formatOrderTimestamp(order.cancelledAt)}. Live
                   updates have stopped.
                 </p>
@@ -256,10 +266,10 @@ export function CustomerOrderTracker({
                     <li
                       key={step}
                       aria-current={current ? "step" : undefined}
-                      className={`rounded-xl border p-3 text-center ${
+                      className={`rounded-xl border p-3 text-center transition-colors ${
                         completed
-                          ? "border-[#166534]/30 bg-[#166534]/10 text-[#166534]"
-                          : "border-[#E5E7EB] bg-[#F5F5F5] text-[#6B7280]"
+                          ? "border-lc-success/30 bg-lc-success-bg text-lc-success"
+                          : "border-lc-border bg-lc-surface-elevated text-lc-text-secondary"
                       }`}
                     >
                       <span
@@ -280,36 +290,36 @@ export function CustomerOrderTracker({
             {refreshWarning ? (
               <div
                 role="status"
-                className="rounded-xl border border-[#92400E]/30 bg-[#FEF3C7] px-3.5 py-2.5 text-xs text-[#92400E]"
+                className="rounded-xl border border-lc-warning/30 bg-lc-warning-bg px-3.5 py-2.5 text-xs text-lc-warning"
               >
                 {refreshWarning}
               </div>
             ) : null}
 
             {/* Timestamps */}
-            <dl className="grid grid-cols-1 gap-2 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 text-xs sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-2 rounded-xl border border-lc-border bg-lc-surface-elevated p-4 text-xs sm:grid-cols-2">
               <div>
-                <dt className="font-medium uppercase tracking-wide text-[#6B7280]">
+                <dt className="font-medium uppercase tracking-wide text-lc-text-secondary">
                   Submitted
                 </dt>
-                <dd className="mt-0.5 font-medium text-[#222222]">
+                <dd className="mt-0.5 font-medium text-lc-text">
                   {formatOrderTimestamp(order.createdAt)}
                 </dd>
               </div>
               <div>
-                <dt className="font-medium uppercase tracking-wide text-[#6B7280]">
+                <dt className="font-medium uppercase tracking-wide text-lc-text-secondary">
                   Last Updated
                 </dt>
-                <dd className="mt-0.5 font-medium text-[#222222]">
+                <dd className="mt-0.5 font-medium text-lc-text">
                   {formatOrderTimestamp(order.updatedAt)}
                 </dd>
               </div>
               {order.servedAt ? (
                 <div>
-                  <dt className="font-medium uppercase tracking-wide text-[#6B7280]">
+                  <dt className="font-medium uppercase tracking-wide text-lc-text-secondary">
                     Served At
                   </dt>
-                  <dd className="mt-0.5 font-medium text-[#166534]">
+                  <dd className="mt-0.5 font-medium text-lc-success">
                     {formatOrderTimestamp(order.servedAt)}
                   </dd>
                 </div>
@@ -318,31 +328,31 @@ export function CustomerOrderTracker({
 
             {/* Items */}
             <div className="space-y-2">
-              <h2 className="text-sm font-semibold text-[#222222]">Items</h2>
-              <ul className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB]">
+              <h2 className="text-sm font-semibold text-lc-text">Items</h2>
+              <ul className="divide-y divide-lc-border rounded-xl border border-lc-border">
                 {order.items.map((item, idx) => (
                   <li
                     key={`${item.productName}-${idx}`}
                     className="flex items-center justify-between px-4 py-2.5 text-sm"
                   >
-                    <span className="font-medium text-[#222222]">
+                    <span className="font-medium text-lc-text">
                       {item.productName}
                     </span>
-                    <span className="font-semibold text-[#4B5563]">
+                    <span className="font-semibold text-lc-text-secondary">
                       × {item.quantity}
                     </span>
                   </li>
                 ))}
               </ul>
-              <div className="flex items-center justify-between pt-2 text-base font-bold text-[#222222]">
+              <div className="flex items-center justify-between pt-2 text-base font-bold text-lc-text">
                 <span>Order Total</span>
                 <span>${order.totalAmount}</span>
               </div>
             </div>
 
             {/* Footer Actions & Polling Status */}
-            <div className="flex flex-col gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-[#6B7280]">
+            <div className="flex flex-col gap-2 border-t border-lc-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-lc-text-secondary">
                 {isTerminal
                   ? "Order complete — automatic updates stopped."
                   : isTabVisible
@@ -350,12 +360,13 @@ export function CustomerOrderTracker({
                     : "Updates paused while tab is inactive."}
               </p>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {!isTerminal ? (
                   <Button
                     type="button"
                     variant="secondary"
                     disabled={isRefreshing}
+                    className="h-10"
                     onClick={() => void loadOrder(true)}
                   >
                     {isRefreshing ? "Refreshing..." : "Refresh Now"}
@@ -365,6 +376,7 @@ export function CustomerOrderTracker({
                   <Button
                     type="button"
                     variant="primary"
+                    className="h-10"
                     onClick={onStartNewOrder}
                   >
                     Start Another Order
@@ -383,11 +395,12 @@ export function CustomerOrderTracker({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] text-[#222222]">
-      <header className="border-b border-[#E5E7EB] bg-white">
-        <div aria-hidden="true" className="h-1.5 w-full bg-[#D80621]" />
-        <div className="mx-auto flex max-w-3xl items-center justify-center px-4 py-3">
+    <div className="min-h-screen bg-lc-bg text-lc-text">
+      <header className="sticky top-0 z-30 border-b border-lc-border bg-lc-surface/95 backdrop-blur">
+        <div aria-hidden="true" className="h-1.5 w-full bg-lc-primary" />
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <BrandWordmark subtitle="Order Tracking" />
+          <ThemeToggle variant="cycle" />
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">{content}</main>
