@@ -8,6 +8,7 @@ export interface DialogProps {
   onClose: () => void;
   titleId: string;
   maxWidth?: "sm" | "md" | "lg" | "xl";
+  variant?: "center" | "sheet";
   disableClose?: boolean;
   showBrandAccent?: boolean;
   children?: ReactNode;
@@ -28,6 +29,7 @@ export function Dialog({
   onClose,
   titleId,
   maxWidth = "md",
+  variant = "center",
   disableClose = false,
   showBrandAccent = true,
   children,
@@ -59,11 +61,19 @@ export function Dialog({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      className={cn(
+        "fixed inset-0 z-50 flex justify-center bg-black/50 backdrop-blur-[1px]",
+        variant === "sheet"
+          ? "items-end sm:items-center sm:p-4"
+          : "items-center p-4",
+      )}
     >
       <div
         className={cn(
-          "max-h-[92vh] w-full overflow-y-auto rounded-2xl border border-lc-border bg-lc-surface text-lc-text shadow-lg",
+          "max-h-[92vh] w-full overflow-y-auto border border-lc-border bg-lc-surface text-lc-text shadow-lg",
+          variant === "sheet"
+            ? "rounded-t-2xl sm:rounded-2xl"
+            : "rounded-2xl",
           MAX_WIDTH_CLASSES[maxWidth],
         )}
       >
