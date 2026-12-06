@@ -38,7 +38,7 @@ export function ProtectedRoleLayout({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-white text-sm text-[#6B7280]">
+        <div className="flex min-h-screen items-center justify-center bg-lc-bg text-sm text-lc-text-secondary">
           Verifying staff session...
         </div>
       }
