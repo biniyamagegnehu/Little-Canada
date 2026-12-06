@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CustomerOrderTracker } from "@/features/orders/components/customer-order-tracker";
 import { OrderConfirmationView } from "@/features/orders/components/order-confirmation-view";
 import { OrderReviewDialog } from "@/features/orders/components/order-review-dialog";
+import { ProductDetailSheet } from "@/features/orders/components/product-detail-sheet";
 import {
   addToCart,
   calculateCartEstimate,
@@ -22,7 +25,7 @@ import {
   type CartState,
 } from "@/features/orders/customer-client";
 import type { CustomerOrderDto } from "@/features/orders/types";
-import type { PublicMenuDto } from "@/features/menu/types";
+import type { PublicMenuDto, PublicMenuProductDto } from "@/features/menu/types";
 import type { PublicTableVerificationDto } from "@/features/tables/types";
 
 interface CustomerOrderExperienceProps {
@@ -67,6 +70,8 @@ export function CustomerOrderExperience({
   const [confirmedOrder, setConfirmedOrder] =
     useState<CustomerOrderDto | null>(null);
   const [isTrackingConfirmed, setIsTrackingConfirmed] = useState(false);
+  const [selectedProduct, setSelectedProduct] =
+    useState<PublicMenuProductDto | null>(null);
 
   // Isolate cart and idempotency key if qrToken route changes
   useEffect(() => {
@@ -154,10 +159,35 @@ export function CustomerOrderExperience({
     setMenuRefreshKey((k) => k + 1);
   }, []);
 
-  function handleAddProduct(product: PublicMenuDto["categories"][number]["products"][number]) {
+  function handleAddProduct(product: PublicMenuProductDto) {
     const result = addToCart(cart, product);
     setCart(result.cart);
     setCartNotice(result.error);
+  }
+
+  function handleConfirmProductDetail(
+    product: PublicMenuProductDto,
+    quantity: number,
+  ) {
+    const existing = cart.items.find((i) => i.productId === product.id);
+    if (existing) {
+      handleUpdateQuantity(product.id, quantity);
+      return;
+    }
+    const added = addToCart(cart, product);
+    if (added.error) {
+      setCart(added.cart);
+      setCartNotice(added.error);
+      return;
+    }
+    if (quantity > 1) {
+      const updated = updateCartQuantity(added.cart, product.id, quantity);
+      setCart(updated.cart);
+      setCartNotice(updated.error);
+      return;
+    }
+    setCart(added.cart);
+    setCartNotice(added.error);
   }
 
   function handleUpdateQuantity(productId: string, nextQuantity: number) {
@@ -261,43 +291,57 @@ export function CustomerOrderExperience({
       : activeCategories.filter((c) => c.id === selectedCategoryId);
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] pb-24 text-[#222222]">
-      {/* Top Canadian flag accent + header */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white">
-        <div aria-hidden="true" className="h-1.5 w-full bg-[#D80621]" />
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+    <div className="min-h-screen bg-lc-bg pb-28 text-lc-text">
+      {/* Top Canadian accent + compact mobile-first header */}
+      <header className="sticky top-0 z-30 border-b border-lc-border bg-lc-surface/95 backdrop-blur">
+        <div aria-hidden="true" className="h-1.5 w-full bg-lc-primary" />
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
           <BrandWordmark subtitle="Table Ordering" />
-          {verification ? (
-            <div className="rounded-xl border border-[#D80621]/25 bg-[#D80621]/5 px-3 py-1.5 text-right">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
-                Table
-              </p>
-              <p className="text-sm font-bold text-[#D80621]">
-                {verification.tableNumber}
-              </p>
-            </div>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {confirmedOrder && !isTrackingConfirmed ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsTrackingConfirmed(true)}
+                className="h-9"
+              >
+                Track Order
+              </Button>
+            ) : null}
+            {verification ? (
+              <div className="rounded-xl border border-lc-primary/25 bg-lc-primary/10 px-2.5 py-1 text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-lc-text-secondary">
+                  Table
+                </p>
+                <p className="text-xs font-bold text-lc-primary sm:text-sm">
+                  {verification.tableNumber}
+                </p>
+              </div>
+            ) : null}
+            <ThemeToggle variant="cycle" />
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
+      <main className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:py-6">
         {isVerifying ? (
-          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm">
-            <p className="text-sm font-medium text-[#6B7280]">
+          <section className="rounded-2xl border border-lc-border bg-lc-surface p-8 text-center shadow-sm">
+            <p className="text-sm font-medium text-lc-text-secondary">
               Verifying your table QR code...
             </p>
           </section>
         ) : verifyError ? (
           <section
             role="alert"
-            className="space-y-4 rounded-2xl border border-[#D80621]/30 bg-white p-6 text-center shadow-sm"
+            className="space-y-4 rounded-2xl border border-lc-danger-border bg-lc-surface p-6 text-center shadow-sm"
           >
-            <h1 className="text-xl font-bold text-[#222222]">
+            <h1 className="text-xl font-bold text-lc-text">
               {verifyError.status === 404 || verifyError.status === 400
                 ? "Invalid Table QR Code"
                 : "Unable to Verify Table"}
             </h1>
-            <p className="text-sm text-[#6B7280]">
+            <p className="text-sm text-lc-text-secondary">
               {verifyError.status === 404 || verifyError.status === 400
                 ? "This QR code is not recognized. Please scan the QR code on your table again or ask a staff member for assistance."
                 : verifyError.message}
@@ -307,13 +351,13 @@ export function CustomerOrderExperience({
             </Button>
           </section>
         ) : verification && !verification.canOrder ? (
-          <section className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center shadow-sm">
-            <h1 className="text-xl font-bold text-[#222222]">
+          <section className="space-y-4 rounded-2xl border border-lc-border bg-lc-surface p-6 text-center shadow-sm">
+            <h1 className="text-xl font-bold text-lc-text">
               {verification.status === "INACTIVE"
                 ? "Table Ordering Unavailable"
                 : "Waiting for Staff to Open Table"}
             </h1>
-            <p className="text-sm text-[#6B7280]">
+            <p className="text-sm text-lc-text-secondary">
               {verification.status === "INACTIVE"
                 ? `${verification.tableNumber} is currently inactive. Please contact a staff member for assistance.`
                 : `${verification.tableNumber} does not have an open dining session yet. Please ask a staff member to open your table session, then tap Check Again.`}
@@ -341,13 +385,13 @@ export function CustomerOrderExperience({
             {cartNotice ? (
               <div
                 role="status"
-                className="flex items-center justify-between gap-2 rounded-xl border border-[#92400E]/30 bg-[#FEF3C7] px-4 py-2.5 text-xs font-medium text-[#92400E]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-lc-warning/30 bg-lc-warning-bg px-4 py-2.5 text-xs font-medium text-lc-warning"
               >
                 <span>{cartNotice}</span>
                 <button
                   type="button"
                   onClick={() => setCartNotice(null)}
-                  className="font-bold hover:underline"
+                  className="font-bold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
                 >
                   Dismiss
                 </button>
@@ -355,15 +399,15 @@ export function CustomerOrderExperience({
             ) : null}
 
             {isLoadingMenu ? (
-              <section className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280] shadow-sm">
+              <section className="rounded-2xl border border-lc-border bg-lc-surface p-8 text-center text-sm text-lc-text-secondary shadow-sm">
                 Loading menu...
               </section>
             ) : menuError ? (
               <section
                 role="alert"
-                className="space-y-3 rounded-2xl border border-[#D80621]/30 bg-white p-6 text-center shadow-sm"
+                className="space-y-3 rounded-2xl border border-lc-danger-border bg-lc-surface p-6 text-center shadow-sm"
               >
-                <p className="text-sm font-medium text-[#D80621]">
+                <p className="text-sm font-medium text-lc-danger">
                   {menuError}
                 </p>
                 <Button type="button" variant="primary" onClick={retryMenu}>
@@ -371,29 +415,30 @@ export function CustomerOrderExperience({
                 </Button>
               </section>
             ) : activeCategories.length === 0 ? (
-              <section className="rounded-2xl border border-dashed border-[#D1D5DB] bg-white p-8 text-center shadow-sm">
-                <h1 className="text-lg font-semibold text-[#222222]">
+              <section className="rounded-2xl border border-dashed border-lc-border bg-lc-surface p-8 text-center shadow-sm">
+                <h1 className="text-lg font-semibold text-lc-text">
                   Menu Currently Empty
                 </h1>
-                <p className="mt-1 text-sm text-[#6B7280]">
+                <p className="mt-1 text-sm text-lc-text-secondary">
                   No items are currently available for ordering. Please check
                   with our staff.
                 </p>
               </section>
             ) : (
               <>
-                {/* Category Navigation Pills */}
+                {/* Horizontally Scrollable Category Pills */}
                 <nav
                   aria-label="Menu categories"
-                  className="flex gap-2 overflow-x-auto pb-1"
+                  className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
                 >
                   <button
                     type="button"
+                    aria-pressed={selectedCategoryId === "ALL"}
                     onClick={() => setSelectedCategoryId("ALL")}
-                    className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621] ${
+                    className={`min-h-9 shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary ${
                       selectedCategoryId === "ALL"
-                        ? "bg-[#D80621] text-white"
-                        : "border border-[#E5E7EB] bg-white text-[#222222] hover:bg-[#F5F5F5]"
+                        ? "bg-lc-primary text-white shadow-xs"
+                        : "border border-lc-border bg-lc-surface text-lc-text hover:bg-lc-surface-elevated"
                     }`}
                   >
                     All Items
@@ -402,11 +447,12 @@ export function CustomerOrderExperience({
                     <button
                       key={category.id}
                       type="button"
+                      aria-pressed={selectedCategoryId === category.id}
                       onClick={() => setSelectedCategoryId(category.id)}
-                      className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621] ${
+                      className={`min-h-9 shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary ${
                         selectedCategoryId === category.id
-                          ? "bg-[#D80621] text-white"
-                          : "border border-[#E5E7EB] bg-white text-[#222222] hover:bg-[#F5F5F5]"
+                          ? "bg-lc-primary text-white shadow-xs"
+                          : "border border-lc-border bg-lc-surface text-lc-text hover:bg-lc-surface-elevated"
                       }`}
                     >
                       {category.name}
@@ -419,11 +465,11 @@ export function CustomerOrderExperience({
                   {visibleCategories.map((category) => (
                     <section key={category.id} className="space-y-3">
                       <div>
-                        <h2 className="text-lg font-bold text-[#222222]">
+                        <h2 className="text-lg font-bold text-lc-text">
                           {category.name}
                         </h2>
                         {category.description ? (
-                          <p className="text-xs text-[#6B7280]">
+                          <p className="text-xs text-lc-text-secondary">
                             {category.description}
                           </p>
                         ) : null}
@@ -438,42 +484,51 @@ export function CustomerOrderExperience({
                           return (
                             <article
                               key={product.id}
-                              className={`flex flex-col justify-between gap-3 rounded-2xl border bg-white p-4 shadow-sm ${
-                                product.isAvailable
-                                  ? "border-[#E5E7EB]"
-                                  : "border-[#E5E7EB] opacity-75"
+                              className={`flex flex-col justify-between gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-xs transition-shadow hover:shadow-sm ${
+                                product.isAvailable ? "" : "opacity-75"
                               }`}
                             >
-                              <div className="flex gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedProduct(product)}
+                                aria-label={`View details for ${product.name}`}
+                                className="flex w-full gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary rounded-xl"
+                              >
                                 {product.imageUrl ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img
                                     src={product.imageUrl}
                                     alt={product.name}
-                                    className="h-20 w-20 shrink-0 rounded-xl border border-[#E5E7EB] object-cover"
+                                    className="h-20 w-20 shrink-0 rounded-xl border border-lc-border bg-lc-surface-elevated object-cover sm:h-24 sm:w-24"
                                   />
                                 ) : null}
                                 <div className="min-w-0 flex-1 space-y-1">
                                   <div className="flex items-start justify-between gap-2">
-                                    <h3 className="text-sm font-bold text-[#222222]">
+                                    <h3 className="text-sm font-bold text-lc-text">
                                       {product.name}
                                     </h3>
-                                    <span className="shrink-0 text-sm font-bold text-[#D80621]">
+                                    <span className="shrink-0 text-sm font-bold text-lc-primary">
                                       ${product.price}
                                     </span>
                                   </div>
                                   {product.description ? (
-                                    <p className="line-clamp-2 text-xs text-[#6B7280]">
+                                    <p className="line-clamp-2 text-xs text-lc-text-secondary">
                                       {product.description}
                                     </p>
                                   ) : null}
-                                  {!product.isAvailable ? (
-                                    <span className="inline-flex items-center rounded-full border border-[#6B7280]/30 bg-[#F5F5F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#4B5563]">
-                                      Unavailable
-                                    </span>
-                                  ) : null}
+                                  <div className="flex items-center gap-2 pt-0.5">
+                                    {!product.isAvailable ? (
+                                      <Badge variant="neutral">
+                                        Unavailable
+                                      </Badge>
+                                    ) : (
+                                      <span className="text-[11px] font-medium text-lc-text-secondary underline-offset-2 hover:underline">
+                                        View details
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
+                              </button>
 
                               <div className="pt-1">
                                 {!product.isAvailable ? (
@@ -486,7 +541,7 @@ export function CustomerOrderExperience({
                                     Unavailable
                                   </Button>
                                 ) : inCart ? (
-                                  <div className="flex items-center justify-between rounded-xl border border-[#D80621]/30 bg-[#D80621]/5 px-2 py-1">
+                                  <div className="flex items-center justify-between rounded-xl border border-lc-primary/30 bg-lc-primary/10 px-2 py-1">
                                     <button
                                       type="button"
                                       aria-label={`Decrease ${product.name} quantity`}
@@ -496,11 +551,11 @@ export function CustomerOrderExperience({
                                           inCart.quantity - 1,
                                         )
                                       }
-                                      className="flex h-9 w-10 items-center justify-center rounded-lg text-base font-bold text-[#D80621] hover:bg-white"
+                                      className="flex h-9 w-10 items-center justify-center rounded-lg text-base font-bold text-lc-primary transition-colors hover:bg-lc-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
                                     >
                                       −
                                     </button>
-                                    <span className="text-sm font-bold text-[#222222]">
+                                    <span className="text-sm font-bold text-lc-text">
                                       {inCart.quantity} in cart
                                     </span>
                                     <button
@@ -512,7 +567,7 @@ export function CustomerOrderExperience({
                                           inCart.quantity + 1,
                                         )
                                       }
-                                      className="flex h-9 w-10 items-center justify-center rounded-lg text-base font-bold text-[#D80621] hover:bg-white"
+                                      className="flex h-9 w-10 items-center justify-center rounded-lg text-base font-bold text-lc-primary transition-colors hover:bg-lc-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
                                     >
                                       +
                                     </button>
@@ -543,13 +598,13 @@ export function CustomerOrderExperience({
 
       {/* Sticky Bottom Cart Bar */}
       {verification?.canOrder && !confirmedOrder && totalItems > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E7EB] bg-white px-4 py-3 shadow-lg">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-lc-border bg-lc-surface/95 px-4 py-3 shadow-lg backdrop-blur">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-medium text-[#6B7280]">
+              <p className="text-xs font-medium text-lc-text-secondary">
                 {totalItems} item(s) • Estimated
               </p>
-              <p className="text-base font-bold text-[#222222]">
+              <p className="text-base font-bold text-lc-text">
                 ${estimatedTotal}
               </p>
             </div>
@@ -567,6 +622,18 @@ export function CustomerOrderExperience({
           </div>
         </div>
       ) : null}
+
+      <ProductDetailSheet
+        product={selectedProduct}
+        currentCartQuantity={
+          selectedProduct
+            ? (cart.items.find((i) => i.productId === selectedProduct.id)
+                ?.quantity ?? 0)
+            : 0
+        }
+        onClose={() => setSelectedProduct(null)}
+        onConfirmAdd={handleConfirmProductDetail}
+      />
 
       <OrderReviewDialog
         open={reviewOpen}

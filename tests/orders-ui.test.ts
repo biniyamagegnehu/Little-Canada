@@ -8,6 +8,7 @@ import type { PublicMenuDto, PublicMenuProductDto } from "@/features/menu/types"
 import { CustomerOrderExperience } from "@/features/orders/components/customer-order-experience";
 import { OrderConfirmationView } from "@/features/orders/components/order-confirmation-view";
 import { OrderReviewDialog } from "@/features/orders/components/order-review-dialog";
+import { ProductDetailSheet } from "@/features/orders/components/product-detail-sheet";
 import {
   addToCart,
   calculateCartEstimate,
@@ -476,5 +477,94 @@ describe("Phase 6.2 — Customer Ordering Frontend", () => {
       confirmHtml.includes(SAMPLE_CONFIRMED_ORDER.trackingToken),
       false,
     );
+  });
+
+  it("renders ProductDetailSheet using existing product fields only and migrates customer UI off legacy colors", () => {
+    const detailHtml = renderToStaticMarkup(
+      createElement(ProductDetailSheet, {
+        product: SAMPLE_LATTE,
+        currentCartQuantity: 2,
+        onClose: () => {},
+        onConfirmAdd: () => {},
+      }),
+    );
+    assert.ok(detailHtml.includes("Maple Latte"));
+    assert.ok(detailHtml.includes("Rich espresso with pure Canadian maple."));
+    assert.ok(detailHtml.includes("$5.50"));
+    assert.ok(detailHtml.includes("Update Cart"));
+    assert.ok(detailHtml.includes("$11.00"));
+    assert.ok(detailHtml.includes('role="dialog"'));
+
+    const unavailableHtml = renderToStaticMarkup(
+      createElement(ProductDetailSheet, {
+        product: SAMPLE_SOLD_OUT,
+        currentCartQuantity: 0,
+        onClose: () => {},
+        onConfirmAdd: () => {},
+      }),
+    );
+    assert.ok(unavailableHtml.includes("Currently Unavailable"));
+
+    const migratedFiles = [
+      join(process.cwd(), "src", "app", "t", "[qrToken]", "page.tsx"),
+      join(process.cwd(), "src", "app", "track", "[token]", "page.tsx"),
+      join(
+        process.cwd(),
+        "src",
+        "features",
+        "orders",
+        "components",
+        "customer-order-experience.tsx",
+      ),
+      join(
+        process.cwd(),
+        "src",
+        "features",
+        "orders",
+        "components",
+        "product-detail-sheet.tsx",
+      ),
+      join(
+        process.cwd(),
+        "src",
+        "features",
+        "orders",
+        "components",
+        "order-review-dialog.tsx",
+      ),
+      join(
+        process.cwd(),
+        "src",
+        "features",
+        "orders",
+        "components",
+        "order-confirmation-view.tsx",
+      ),
+      join(
+        process.cwd(),
+        "src",
+        "features",
+        "orders",
+        "components",
+        "customer-order-tracker.tsx",
+      ),
+    ];
+
+    for (const filePath of migratedFiles) {
+      const content = readFileSync(filePath, "utf8");
+      for (const legacyHex of [
+        "#D80621",
+        "#F5F5F5",
+        "#E5E7EB",
+        "#222222",
+        "#6B7280",
+      ]) {
+        assert.equal(
+          content.includes(legacyHex),
+          false,
+          `Unexpected legacy color ${legacyHex} in ${filePath}`,
+        );
+      }
+    }
   });
 });
