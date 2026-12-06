@@ -12,14 +12,14 @@ export function BrandWordmark({
       <div className="inline-flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="inline-block h-3 w-3 rounded-xs bg-[#D80621]"
+          className="inline-block h-3 w-3 rounded-xs bg-lc-primary"
         />
-        <span className="text-2xl font-bold tracking-tight text-[#D80621]">
+        <span className="text-2xl font-bold tracking-tight text-lc-primary">
           {APP_NAME}
         </span>
       </div>
       {subtitle ? (
-        <p className="mt-1 text-xs font-medium tracking-wide text-[#6B7280] uppercase">
+        <p className="mt-1 text-xs font-medium tracking-wide text-lc-text-secondary uppercase">
           {subtitle}
         </p>
       ) : null}
