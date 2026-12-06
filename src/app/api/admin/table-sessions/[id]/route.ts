@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonSuccess } from "@/lib/utils/api-response";
+import {
+  applyNoCacheHeaders,
+  handleApiError,
+  jsonSuccess,
+} from "@/lib/utils/api-response";
 import { parseWithSchema } from "@/lib/validations/common";
 import { requireRequestRole } from "@/features/auth/auth";
 import { ROLE_POLICIES } from "@/features/auth/permissions";
@@ -18,8 +22,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const id = parseWithSchema(sessionIdParamSchema, rawId);
     const session = await getTableSessionById(id);
 
-    return jsonSuccess({ session }, 200);
+    return applyNoCacheHeaders(jsonSuccess({ session }, 200));
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }

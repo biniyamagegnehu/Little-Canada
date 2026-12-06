@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import {
+  applyNoCacheHeaders,
   handleApiError,
   jsonSuccess,
   parseJsonBody,
@@ -33,8 +34,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     const order = await updateKitchenOrderStatus(orderId, input, staffUser.id);
 
-    return jsonSuccess({ order }, 200);
+    return applyNoCacheHeaders(jsonSuccess({ order }, 200));
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }

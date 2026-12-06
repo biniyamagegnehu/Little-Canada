@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonSuccess } from "@/lib/utils/api-response";
+import {
+  applyNoCacheHeaders,
+  handleApiError,
+  jsonSuccess,
+} from "@/lib/utils/api-response";
 import { parseWithSchema } from "@/lib/validations/common";
 import { requireRequestRole } from "@/features/auth/auth";
 import { ROLE_POLICIES } from "@/features/auth/permissions";
@@ -16,8 +20,8 @@ export async function GET(request: NextRequest) {
     const query = parseWithSchema(listKitchenOrdersQuerySchema, searchParams);
     const result = await listKitchenOrders(query);
 
-    return jsonSuccess(result, 200);
+    return applyNoCacheHeaders(jsonSuccess(result, 200));
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }

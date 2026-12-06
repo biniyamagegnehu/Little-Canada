@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import {
+  applyNoCacheHeaders,
   handleApiError,
   jsonSuccess,
   parseJsonBody,
@@ -27,9 +28,9 @@ export async function GET(request: NextRequest) {
     const query = parseWithSchema(listTableSessionsQuerySchema, searchParams);
     const result = await listTableSessions(query);
 
-    return jsonSuccess(result, 200);
+    return applyNoCacheHeaders(jsonSuccess(result, 200));
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }
 
@@ -45,8 +46,8 @@ export async function POST(request: NextRequest) {
     const input = parseWithSchema(openTableSessionSchema, body);
     const session = await openTableSession(input, staffUser.id);
 
-    return jsonSuccess({ session }, 201);
+    return applyNoCacheHeaders(jsonSuccess({ session }, 201));
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }
