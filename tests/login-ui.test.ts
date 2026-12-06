@@ -17,7 +17,7 @@ describe("Phase 2.5 — Little Canada Staff Login Interface", () => {
     );
     assert.ok(wordmarkHtml.includes("Little Canada"));
     assert.ok(wordmarkHtml.includes("Burger • Pizza • Café"));
-    assert.ok(wordmarkHtml.includes("#D80621"));
+    assert.ok(wordmarkHtml.includes("text-lc-primary"));
 
     const pageSource = readFileSync(
       join(process.cwd(), "src", "app", "(auth)", "login", "page.tsx"),
