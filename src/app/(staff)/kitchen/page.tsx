@@ -25,7 +25,7 @@ export default function KitchenOverviewPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280] shadow-sm">
+        <div className="rounded-2xl border border-lc-border bg-lc-surface p-8 text-center text-sm text-lc-text-secondary shadow-sm">
           Loading kitchen dashboard...
         </div>
       }

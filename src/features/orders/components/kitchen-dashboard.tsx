@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/spinner";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { CancelOrderDialog } from "@/features/orders/components/cancel-order-dialog";
 import {
@@ -30,8 +35,24 @@ interface KitchenDashboardProps {
   staffRole?: string;
 }
 
+const ORDER_BADGE_VARIANTS: Record<OrderStatus, BadgeVariant> = {
+  RECEIVED: "warning",
+  PREPARING: "info",
+  READY: "success",
+  SERVED: "neutral",
+  CANCELLED: "danger",
+};
+
+const ORDER_CARD_ACCENT: Record<OrderStatus, string> = {
+  RECEIVED: "border-l-4 border-l-lc-warning",
+  PREPARING: "border-l-4 border-l-lc-info",
+  READY: "border-l-4 border-l-lc-success",
+  SERVED: "border-l-4 border-l-lc-border",
+  CANCELLED: "border-l-4 border-l-lc-danger",
+};
+
 const ACTIVE_COLUMNS: readonly { status: OrderStatus; title: string }[] = [
-  { status: "RECEIVED", title: "Received" },
+  { status: "RECEIVED", title: "Incoming (Received)" },
   { status: "PREPARING", title: "Preparing" },
   { status: "READY", title: "Ready for Serving" },
 ] as const;
@@ -281,40 +302,40 @@ export function KitchenDashboard({
     return (
       <article
         key={order.id}
-        className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm"
+        className={`flex flex-col justify-between gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm ${ORDER_CARD_ACCENT[order.status]}`}
       >
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#D80621]">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-wide text-lc-primary">
                 {order.tableNumber}
               </p>
-              <h3 className="font-mono text-base font-bold text-[#222222]">
+              <h3 className="truncate font-mono text-base font-bold text-lc-text">
                 {order.orderNumber}
               </h3>
             </div>
 
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 py-0.5 text-xs font-semibold text-[#222222]">
+            <Badge variant={ORDER_BADGE_VARIANTS[order.status]}>
               <span aria-hidden="true">{statusMeta.symbol}</span>
               <span>{order.status}</span>
-            </span>
+            </Badge>
           </div>
 
-          <p className="text-xs text-[#6B7280]">
+          <p className="text-xs text-lc-text-secondary">
             Placed {formatElapsedSince(order.createdAt)} (
             {formatOrderTimestamp(order.createdAt)})
           </p>
 
-          <ul className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] bg-[#F5F5F5]/60">
+          <ul className="divide-y divide-lc-border rounded-xl border border-lc-border bg-lc-surface-muted">
             {order.items.map((item, idx) => (
               <li
                 key={`${order.id}-${item.productName}-${idx}`}
                 className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
               >
-                <span className="font-medium text-[#222222]">
+                <span className="min-w-0 break-words font-medium text-lc-text">
                   {item.productName}
                 </span>
-                <span className="font-bold text-[#222222]">
+                <span className="shrink-0 rounded-md bg-lc-surface px-2 py-0.5 text-xs font-bold text-lc-text">
                   × {item.quantity}
                 </span>
               </li>
@@ -322,7 +343,7 @@ export function KitchenDashboard({
           </ul>
 
           {order.notes ? (
-            <p className="rounded-lg border border-[#92400E]/20 bg-[#FEF3C7] px-3 py-2 text-xs font-medium text-[#92400E]">
+            <p className="rounded-lg border border-lc-warning-border bg-lc-warning-bg px-3 py-2 text-xs font-medium text-lc-warning">
               Note: {order.notes}
             </p>
           ) : null}
@@ -355,40 +376,34 @@ export function KitchenDashboard({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#D80621]">
-            Kitchen Display
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#222222]">
-            Kitchen Orders
-          </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
-            {staffName ? `${staffName} (${staffRole}) • ` : ""}
-            {isTabVisible
-              ? isPolling
-                ? "Refreshing queue..."
-                : "Auto-refreshing every 10 seconds"
-              : "Polling paused while tab is inactive"}
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={isLoading || isPolling}
-          onClick={() => void loadFullQueue(false)}
-        >
-          {isPolling ? "Refreshing..." : "Refresh Now"}
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Kitchen Display"
+        title="Kitchen Orders"
+        description={`${staffName ? `${staffName} (${staffRole}) • ` : ""}${
+          isTabVisible
+            ? isPolling
+              ? "Refreshing queue..."
+              : "Auto-refreshing every 10 seconds"
+            : "Polling paused while tab is inactive"
+        }`}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isLoading || isPolling}
+            onClick={() => void loadFullQueue(false)}
+            className="h-10"
+          >
+            {isPolling ? "Refreshing..." : "Refresh Now"}
+          </Button>
+        }
+      />
 
       {feedback ? (
         <div
           role="status"
-          className="rounded-xl border border-[#166534]/25 bg-[#166534]/10 px-4 py-3 text-sm font-medium text-[#166534]"
+          className="rounded-xl border border-lc-success-border bg-lc-success-bg px-4 py-3 text-sm font-medium text-lc-success"
         >
           {feedback}
         </div>
@@ -397,12 +412,13 @@ export function KitchenDashboard({
       {errorMessage ? (
         <div
           role="alert"
-          className="flex flex-col justify-between gap-3 rounded-xl border border-[#D80621]/30 bg-[#D80621]/5 px-4 py-3 text-sm text-[#D80621] sm:flex-row sm:items-center"
+          className="flex flex-col justify-between gap-3 rounded-xl border border-lc-danger-border bg-lc-danger-bg px-4 py-3 text-sm text-lc-danger sm:flex-row sm:items-center"
         >
           <span className="font-medium">{errorMessage}</span>
           <Button
             type="button"
             variant="secondary"
+            size="sm"
             onClick={() => void loadFullQueue(false)}
           >
             Retry
@@ -411,27 +427,28 @@ export function KitchenDashboard({
       ) : null}
 
       {/* Filters */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+      <section className="rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="kitchen-status-filter">Queue View</Label>
-            <select
+            <Select
               id="kitchen-status-filter"
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value as KitchenStatusFilter);
                 setPage(1);
               }}
-              className="flex h-10 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm text-[#222222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
             >
-              <option value="ACTIVE">Active Queue (Received, Preparing, Ready)</option>
+              <option value="ACTIVE">
+                Active Queue (Received, Preparing, Ready)
+              </option>
               <option value="RECEIVED">Received Only</option>
               <option value="PREPARING">Preparing Only</option>
               <option value="READY">Ready Only</option>
               <option value="SERVED">Served History</option>
               <option value="CANCELLED">Cancelled History</option>
               <option value="ALL">All Orders</option>
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
@@ -450,54 +467,53 @@ export function KitchenDashboard({
 
           <div className="space-y-1.5">
             <Label htmlFor="kitchen-sort-order">Order Sequence</Label>
-            <select
+            <Select
               id="kitchen-sort-order"
               value={sortOrder}
               onChange={(e) => {
                 setSortOrder(e.target.value as "asc" | "desc");
                 setPage(1);
               }}
-              className="flex h-10 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm text-[#222222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
             >
               <option value="asc">Oldest First (FIFO)</option>
               <option value="desc">Newest First</option>
-            </select>
+            </Select>
           </div>
         </div>
       </section>
 
       {/* Queue Content */}
       {isLoading ? (
-        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280] shadow-sm">
-          Loading kitchen orders...
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-52 w-full rounded-2xl" />
+          <Skeleton className="h-52 w-full rounded-2xl" />
+          <Skeleton className="h-52 w-full rounded-2xl" />
         </div>
       ) : orders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#D1D5DB] bg-white p-8 text-center shadow-sm">
-          <p className="text-sm font-semibold text-[#222222]">
-            No orders in this queue
-          </p>
-          <p className="mt-1 text-xs text-[#6B7280]">
-            {statusFilter === "ACTIVE"
+        <EmptyState
+          title="No orders in this queue"
+          description={
+            statusFilter === "ACTIVE"
               ? "All active orders are caught up. New customer orders will appear automatically."
-              : "Try adjusting your status or table filter."}
-          </p>
-        </div>
+              : "Try adjusting your status or table filter."
+          }
+        />
       ) : statusFilter === "ACTIVE" ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {ACTIVE_COLUMNS.map((col) => {
             const columnOrders = orders.filter((o) => o.status === col.status);
             return (
               <section key={col.status} className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5">
-                  <h2 className="text-sm font-bold text-[#222222]">
+                <div className="flex items-center justify-between rounded-xl border border-lc-border bg-lc-surface px-4 py-2.5">
+                  <h2 className="text-sm font-bold text-lc-text">
                     {col.title}
                   </h2>
-                  <span className="rounded-full bg-[#F5F5F5] px-2.5 py-0.5 text-xs font-bold text-[#222222]">
+                  <Badge variant={ORDER_BADGE_VARIANTS[col.status]}>
                     {columnOrders.length}
-                  </span>
+                  </Badge>
                 </div>
                 {columnOrders.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-white/60 p-4 text-center text-xs text-[#6B7280]">
+                  <div className="rounded-xl border border-dashed border-lc-border bg-lc-surface-muted p-4 text-center text-xs text-lc-text-secondary">
                     No {col.title.toLowerCase()} orders
                   </div>
                 ) : (
@@ -515,7 +531,7 @@ export function KitchenDashboard({
             {orders.map(renderOrderCard)}
           </div>
 
-          <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#6B7280] sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-lc-border bg-lc-surface px-4 py-3 text-xs text-lc-text-secondary sm:flex-row">
             <span>
               Page {pagination.page} of {pagination.totalPages} (
               {pagination.total} total)

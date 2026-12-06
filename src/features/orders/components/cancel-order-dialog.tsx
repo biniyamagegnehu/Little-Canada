@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { KitchenOrderDto } from "@/features/orders/types";
 
 interface CancelOrderDialogProps {
@@ -22,7 +24,10 @@ export function CancelOrderDialog({
 }: CancelOrderDialogProps) {
   const [reason, setReason] = useState("");
 
-  if (!open || !order) return null;
+  function handleClose() {
+    setReason("");
+    onCancel();
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,23 +37,23 @@ export function CancelOrderDialog({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="cancel-order-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+    <Dialog
+      open={open && Boolean(order)}
+      onClose={handleClose}
+      titleId="cancel-order-title"
+      maxWidth="md"
+      disableClose={isSubmitting}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-lg">
-        <div aria-hidden="true" className="h-1.5 w-full bg-[#D80621]" />
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+      {order ? (
+        <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-6">
           <div>
             <h2
               id="cancel-order-title"
-              className="text-lg font-bold text-[#222222]"
+              className="text-lg font-bold text-lc-text"
             >
               Cancel Order {order.orderNumber}?
             </h2>
-            <p className="mt-1 text-sm text-[#6B7280]">
+            <p className="mt-1 text-sm text-lc-text-secondary">
               {order.tableNumber} • Cancelling an order is final and cannot be
               reopened.
             </p>
@@ -58,7 +63,7 @@ export function CancelOrderDialog({
             <Label htmlFor="cancel-order-reason">
               Cancellation Reason (Optional)
             </Label>
-            <textarea
+            <Textarea
               id="cancel-order-reason"
               rows={2}
               maxLength={300}
@@ -66,9 +71,8 @@ export function CancelOrderDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g., Out of ingredient, customer requested..."
-              className="w-full rounded-lg border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#222222] placeholder:text-[#6B7280] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
             />
-            <p className="text-right text-[11px] text-[#6B7280]">
+            <p className="text-right text-[11px] text-lc-text-secondary">
               {reason.length}/300
             </p>
           </div>
@@ -78,19 +82,22 @@ export function CancelOrderDialog({
               type="button"
               variant="secondary"
               disabled={isSubmitting}
-              onClick={() => {
-                setReason("");
-                onCancel();
-              }}
+              onClick={handleClose}
+              className="h-11 sm:h-10"
             >
               Keep Order
             </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={isSubmitting}
+              className="h-11 sm:h-10"
+            >
               {isSubmitting ? "Cancelling..." : "Confirm Cancel Order"}
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      ) : null}
+    </Dialog>
   );
 }
