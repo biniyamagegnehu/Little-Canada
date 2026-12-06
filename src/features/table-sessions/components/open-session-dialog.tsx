@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   fetchAdminTableSessions,
   filterAvailableTablesForSession,
@@ -82,8 +84,6 @@ export function OpenSessionDialog({
     };
   }, [open]);
 
-  if (!open) return null;
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
@@ -115,122 +115,121 @@ export function OpenSessionDialog({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="open-session-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    <Dialog
+      open={open}
+      onClose={onClose}
+      titleId="open-session-title"
+      maxWidth="md"
+      disableClose={isSubmitting}
     >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-lg">
-        <div aria-hidden="true" className="h-1.5 w-full bg-[#D80621]" />
-        <form onSubmit={handleSubmit} className="space-y-4 p-6" noValidate>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2
-                id="open-session-title"
-                className="text-lg font-semibold text-[#222222]"
-              >
-                Open Table Session
-              </h2>
-              <p className="mt-1 text-sm text-[#6B7280]">
-                Select an active, unoccupied table to start a dining visit.
+      <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-6" noValidate>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2
+              id="open-session-title"
+              className="text-lg font-semibold text-lc-text"
+            >
+              Open Table Session
+            </h2>
+            <p className="mt-1 text-sm text-lc-text-secondary">
+              Select an active, unoccupied table to start a dining visit.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close open session dialog"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium text-lc-text-secondary hover:bg-lc-surface-muted hover:text-lc-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary disabled:opacity-50"
+          >
+            ✕
+          </button>
+        </div>
+
+        {loadError ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3.5 py-2.5 text-sm font-medium text-lc-danger"
+          >
+            {loadError}
+          </div>
+        ) : null}
+
+        {submitError ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3.5 py-2.5 text-sm font-medium text-lc-danger"
+          >
+            {submitError}
+          </div>
+        ) : null}
+
+        {isLoadingOptions ? (
+          <div className="rounded-xl border border-lc-border bg-lc-surface-muted p-4 text-sm text-lc-text-secondary">
+            Loading available active tables...
+          </div>
+        ) : availableTables.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-lc-border bg-lc-surface-muted p-4 text-sm text-lc-text-secondary">
+            No active tables are currently available. All active tables either
+            already have an open session or no active tables exist.
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor="open-session-table">Available Table</Label>
+            <Select
+              id="open-session-table"
+              name="tableId"
+              value={selectedTableId}
+              onChange={(e) => {
+                setSelectedTableId(e.target.value);
+                setFieldError(null);
+                setSubmitError(null);
+              }}
+              disabled={isSubmitting}
+              aria-invalid={Boolean(fieldError)}
+            >
+              {availableTables.map((table) => (
+                <option key={table.id} value={table.id}>
+                  {table.tableNumber}
+                </option>
+              ))}
+            </Select>
+            {fieldError ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldError}
               </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              aria-label="Close open session dialog"
-              className="rounded-lg px-2 py-1 text-sm font-medium text-[#6B7280] hover:bg-[#F5F5F5] hover:text-[#222222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
-            >
-              ✕
-            </button>
+            ) : (
+              <p className="text-xs text-lc-text-secondary">
+                Only active tables without an open session are shown.
+              </p>
+            )}
           </div>
+        )}
 
-          {loadError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-[#D80621]/30 bg-[#D80621]/5 px-3.5 py-2.5 text-sm font-medium text-[#D80621]"
-            >
-              {loadError}
-            </div>
-          ) : null}
-
-          {submitError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-[#D80621]/30 bg-[#D80621]/5 px-3.5 py-2.5 text-sm font-medium text-[#D80621]"
-            >
-              {submitError}
-            </div>
-          ) : null}
-
-          {isLoadingOptions ? (
-            <div className="rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-4 text-sm text-[#6B7280]">
-              Loading available active tables...
-            </div>
-          ) : availableTables.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F5F5F5] p-4 text-sm text-[#4B5563]">
-              No active tables are currently available. All active tables either
-              already have an open session or no active tables exist.
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="open-session-table">Available Table</Label>
-              <select
-                id="open-session-table"
-                name="tableId"
-                value={selectedTableId}
-                onChange={(e) => {
-                  setSelectedTableId(e.target.value);
-                  setFieldError(null);
-                  setSubmitError(null);
-                }}
-                disabled={isSubmitting}
-                aria-invalid={Boolean(fieldError)}
-                className="flex h-10 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm text-[#222222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
-              >
-                {availableTables.map((table) => (
-                  <option key={table.id} value={table.id}>
-                    {table.tableNumber}
-                  </option>
-                ))}
-              </select>
-              {fieldError ? (
-                <p role="alert" className="text-xs font-medium text-[#D80621]">
-                  {fieldError}
-                </p>
-              ) : (
-                <p className="text-xs text-[#6B7280]">
-                  Only active tables without an open session are shown.
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={isSubmitting}
-              onClick={onClose}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={
-                isSubmitting ||
-                isLoadingOptions ||
-                availableTables.length === 0
-              }
-            >
-              {isSubmitting ? "Opening Session..." : "Open Session"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isSubmitting}
+            onClick={onClose}
+            className="h-11 sm:h-10"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={
+              isSubmitting ||
+              isLoadingOptions ||
+              availableTables.length === 0
+            }
+            className="h-11 sm:h-10"
+          >
+            {isSubmitting ? "Opening Session..." : "Open Session"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

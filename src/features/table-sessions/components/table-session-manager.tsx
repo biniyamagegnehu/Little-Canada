@@ -2,8 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/spinner";
+import { PaymentStatusBadge } from "@/features/payments/components/payment-status-badge";
 import { SessionBillDialog } from "@/features/payments/components/session-bill-dialog";
 import { formatPaymentMethodLabel } from "@/features/payments/payment-client";
 import { CloseSessionDialog } from "@/features/table-sessions/components/close-session-dialog";
@@ -106,34 +111,30 @@ export function TableSessionManager() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#222222]">
-            Table Sessions
-          </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
-            Track active dining visits, open sessions for seated tables, and
-            review order and payment readiness before closing.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => {
-            setFeedback(null);
-            setOpenDialogVisible(true);
-          }}
-        >
-          Open Table Session
-        </Button>
-      </div>
+    <PageContainer className="space-y-6">
+      <PageHeader
+        eyebrow="Floor Operations"
+        title="Table Sessions"
+        description="Track active dining visits, open sessions for seated tables, record café payments, and close sessions."
+        actions={
+          <Button
+            type="button"
+            variant="primary"
+            className="h-10"
+            onClick={() => {
+              setFeedback(null);
+              setOpenDialogVisible(true);
+            }}
+          >
+            Open Table Session
+          </Button>
+        }
+      />
 
       {feedback ? (
         <div
           role="status"
-          className="rounded-xl border border-[#166534]/25 bg-[#166534]/10 px-4 py-3 text-sm font-medium text-[#166534]"
+          className="rounded-xl border border-lc-success-border bg-lc-success-bg px-4 py-3 text-sm font-medium text-lc-success"
         >
           {feedback}
         </div>
@@ -142,17 +143,22 @@ export function TableSessionManager() {
       {listError ? (
         <div
           role="alert"
-          className="flex flex-col justify-between gap-3 rounded-xl border border-[#D80621]/30 bg-[#D80621]/5 px-4 py-3 text-sm text-[#D80621] sm:flex-row sm:items-center"
+          className="flex flex-col justify-between gap-3 rounded-xl border border-lc-danger-border bg-lc-danger-bg px-4 py-3 text-sm text-lc-danger sm:flex-row sm:items-center"
         >
           <span className="font-medium">{listError}</span>
-          <Button type="button" variant="secondary" onClick={triggerRefresh}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={triggerRefresh}
+          >
             Retry
           </Button>
         </div>
       ) : null}
 
       {/* Filters */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+      <section className="rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="session-search">Search by Table Number</Label>
@@ -170,63 +176,64 @@ export function TableSessionManager() {
 
           <div className="space-y-1.5">
             <Label htmlFor="session-status-filter">Session Status</Label>
-            <select
+            <Select
               id="session-status-filter"
               value={statusFilter}
               onChange={(e) => {
                 setStatusFilter(e.target.value as "OPEN" | "CLOSED" | "ALL");
                 setPage(1);
               }}
-              className="flex h-10 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm text-[#222222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
             >
               <option value="OPEN">Open Sessions</option>
               <option value="CLOSED">Closed Sessions</option>
               <option value="ALL">All Sessions</option>
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="session-sort-order">Opened Order</Label>
-            <select
+            <Select
               id="session-sort-order"
               value={sortOrder}
               onChange={(e) => {
                 setSortOrder(e.target.value as "asc" | "desc");
                 setPage(1);
               }}
-              className="flex h-10 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm text-[#222222] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D80621]"
             >
               <option value="desc">Newest First</option>
               <option value="asc">Oldest First</option>
-            </select>
+            </Select>
           </div>
         </div>
       </section>
 
       {/* Session List */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-lc-border bg-lc-surface shadow-sm">
         {isLoading ? (
-          <div className="p-8 text-center text-sm text-[#6B7280]">
-            Loading table sessions...
+          <div className="space-y-3 p-4 sm:p-6">
+            <p className="sr-only">Loading table sessions...</p>
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
           </div>
         ) : sessions.length === 0 ? (
-          <div className="space-y-2 p-8 text-center">
-            <p className="text-sm font-semibold text-[#222222]">
-              No table sessions found
-            </p>
-            <p className="text-xs text-[#6B7280]">
-              {statusFilter === "OPEN"
-                ? "There are currently no open table sessions matching your filters."
-                : "Try adjusting your search or status filter."}
-            </p>
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              title="No table sessions found"
+              description={
+                statusFilter === "OPEN"
+                  ? "There are currently no open table sessions matching your filters."
+                  : "Try adjusting your search or status filter."
+              }
+            />
           </div>
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] bg-[#F5F5F5] text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
+                  <tr className="border-b border-lc-border bg-lc-surface-muted text-xs font-semibold uppercase tracking-wide text-lc-text-secondary">
                     <th className="px-4 py-3">Table</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Opened</th>
@@ -237,46 +244,62 @@ export function TableSessionManager() {
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-lc-border">
                   {sessions.map((session) => (
-                    <tr key={session.id} className="hover:bg-[#F5F5F5]/60">
-                      <td className="px-4 py-3 font-semibold text-[#222222]">
+                    <tr
+                      key={session.id}
+                      className="transition-colors hover:bg-lc-surface-muted/60"
+                    >
+                      <td className="px-4 py-3 font-semibold text-lc-text">
                         {session.tableNumber}
                       </td>
                       <td className="px-4 py-3">
                         <SessionStatusBadge status={session.status} />
                       </td>
-                      <td className="px-4 py-3 text-[#4B5563]">
+                      <td className="px-4 py-3 text-lc-text-secondary">
                         {formatSessionDateTime(session.openedAt)}
                       </td>
-                      <td className="px-4 py-3 text-[#4B5563]">
+                      <td className="px-4 py-3 text-lc-text-secondary">
                         {session.closedAt
                           ? formatSessionDateTime(session.closedAt)
                           : "—"}
                       </td>
-                      <td className="px-4 py-3 text-[#4B5563]">
+                      <td className="px-4 py-3 text-lc-text-secondary">
                         {session.openedBy?.name ?? "—"}
                       </td>
-                      <td className="px-4 py-3 text-[#222222]">
+                      <td className="px-4 py-3 text-lc-text">
                         {session.orderCount}
                       </td>
-                      <td className="px-4 py-3 text-[#4B5563]">
-                        {session.payment
-                          ? `${session.payment.status} ($${session.payment.amount})`
-                          : "Not recorded"}
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <PaymentStatusBadge
+                            status={session.payment?.status ?? "UNPAID"}
+                          />
+                          {session.payment ? (
+                            <span className="text-xs font-semibold text-lc-text">
+                              ${session.payment.amount}
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
                           <Button
                             type="button"
                             variant="secondary"
+                            size="sm"
                             onClick={() => setDetailSessionId(session.id)}
                           >
                             Details
                           </Button>
                           <Button
                             type="button"
-                            variant="secondary"
+                            variant={
+                              session.status === "OPEN" && !session.payment
+                                ? "primary"
+                                : "secondary"
+                            }
+                            size="sm"
                             onClick={() => setBillSessionId(session.id)}
                           >
                             {session.status === "OPEN" && !session.payment
@@ -286,7 +309,8 @@ export function TableSessionManager() {
                           {session.status === "OPEN" ? (
                             <Button
                               type="button"
-                              variant="primary"
+                              variant={session.payment ? "primary" : "secondary"}
+                              size="sm"
                               disabled={loadingCloseTargetId === session.id}
                               onClick={() =>
                                 void handleStartCloseFromRow(session)
@@ -305,56 +329,70 @@ export function TableSessionManager() {
               </table>
             </div>
 
-            {/* Mobile / Tablet cards */}
-            <div className="divide-y divide-[#E5E7EB] md:hidden">
+            {/* Mobile & Tablet cards (< 1024px) */}
+            <div className="grid grid-cols-1 divide-y divide-lc-border md:grid-cols-2 md:divide-y-0 md:gap-4 md:p-4 lg:hidden">
               {sessions.map((session) => (
-                <div key={session.id} className="space-y-3 p-4">
+                <div
+                  key={session.id}
+                  className="space-y-3 p-4 md:rounded-xl md:border md:border-lc-border md:bg-lc-surface"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-base font-semibold text-[#222222]">
+                    <span className="text-base font-semibold text-lc-text">
                       {session.tableNumber}
                     </span>
-                    <SessionStatusBadge status={session.status} />
+                    <div className="flex items-center gap-1.5">
+                      <SessionStatusBadge status={session.status} />
+                      <PaymentStatusBadge
+                        status={session.payment?.status ?? "UNPAID"}
+                      />
+                    </div>
                   </div>
-                  <dl className="grid grid-cols-2 gap-2 text-xs text-[#4B5563]">
+                  <dl className="grid grid-cols-2 gap-2 text-xs text-lc-text-secondary">
                     <div>
-                      <dt className="text-[#6B7280]">Opened</dt>
-                      <dd>{formatSessionDateTime(session.openedAt)}</dd>
+                      <dt className="font-medium">Opened</dt>
+                      <dd className="text-lc-text">
+                        {formatSessionDateTime(session.openedAt)}
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-[#6B7280]">Closed</dt>
-                      <dd>
+                      <dt className="font-medium">Closed</dt>
+                      <dd className="text-lc-text">
                         {session.closedAt
                           ? formatSessionDateTime(session.closedAt)
                           : "—"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#6B7280]">Opened By</dt>
-                      <dd>{session.openedBy?.name ?? "—"}</dd>
+                      <dt className="font-medium">Opened By</dt>
+                      <dd className="text-lc-text">
+                        {session.openedBy?.name ?? "—"}
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-[#6B7280]">Orders / Payment</dt>
-                      <dd>
-                        {session.orderCount} order(s) •{" "}
-                        {session.payment
-                          ? `${session.payment.status} ($${session.payment.amount})`
-                          : "Unpaid"}
+                      <dt className="font-medium">Orders / Amount</dt>
+                      <dd className="text-lc-text">
+                        {session.orderCount} order(s)
+                        {session.payment ? ` • $${session.payment.amount}` : ""}
                       </dd>
                     </div>
                   </dl>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       variant="secondary"
-                      className="flex-1"
+                      className="h-10 flex-1"
                       onClick={() => setDetailSessionId(session.id)}
                     >
                       Details
                     </Button>
                     <Button
                       type="button"
-                      variant="secondary"
-                      className="flex-1"
+                      variant={
+                        session.status === "OPEN" && !session.payment
+                          ? "primary"
+                          : "secondary"
+                      }
+                      className="h-10 flex-1"
                       onClick={() => setBillSessionId(session.id)}
                     >
                       {session.status === "OPEN" && !session.payment
@@ -364,8 +402,8 @@ export function TableSessionManager() {
                     {session.status === "OPEN" ? (
                       <Button
                         type="button"
-                        variant="primary"
-                        className="flex-1"
+                        variant={session.payment ? "primary" : "secondary"}
+                        className="h-10 flex-1"
                         disabled={loadingCloseTargetId === session.id}
                         onClick={() => void handleStartCloseFromRow(session)}
                       >
@@ -380,7 +418,7 @@ export function TableSessionManager() {
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-col items-center justify-between gap-3 border-t border-[#E5E7EB] px-4 py-3 text-xs text-[#6B7280] sm:flex-row">
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-lc-border px-4 py-3 text-xs text-lc-text-secondary sm:flex-row">
               <span>
                 Showing page {pagination.page} of {pagination.totalPages} (
                 {pagination.total} total)
@@ -482,6 +520,6 @@ export function TableSessionManager() {
           triggerRefresh();
         }}
       />
-    </div>
+    </PageContainer>
   );
 }
