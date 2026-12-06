@@ -35,7 +35,8 @@
     "test:reports": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/reports.test.ts",
     "test:reports-ui": "tsx --test tests/reports-ui.test.ts",
     "test:system": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/system-e2e-integration.test.ts",
-    "test:design-system": "tsx --test tests/design-system.test.ts"
+    "test:design-system": "tsx --test tests/design-system.test.ts",
+    "test:admin-ui": "tsx --test tests/admin-dashboard-ui.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
