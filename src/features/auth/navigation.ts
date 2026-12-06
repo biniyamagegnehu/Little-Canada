@@ -41,22 +41,16 @@ const ADMIN_NAV_ITEMS: readonly StaffNavItem[] = [
     group: "Main",
   },
   {
-    label: "Payments",
-    href: "/admin/payments",
-    isAvailable: false,
-    group: "Business",
+    label: "Kitchen",
+    href: "/kitchen",
+    isAvailable: true,
+    group: "Main",
   },
   {
     label: "Reports",
     href: "/admin/reports",
     isAvailable: true,
     group: "Business",
-  },
-  {
-    label: "Staff Management",
-    href: "/admin/staff",
-    isAvailable: false,
-    group: "Administration",
   },
 ];
 
@@ -68,12 +62,6 @@ const STAFF_NAV_ITEMS: readonly StaffNavItem[] = [
     href: "/admin/table-sessions",
     isAvailable: true,
     group: "Main",
-  },
-  {
-    label: "Payments",
-    href: "/staff/payments",
-    isAvailable: false,
-    group: "Business",
   },
 ];
 

@@ -138,19 +138,15 @@ describe("UI/UX Stage 2 — Admin Layout & Dashboard Redesign", () => {
     const adminGroups = groupStaffNavItems(getNavItemsForRole("ADMIN"));
     assert.deepEqual(
       adminGroups.map((g) => g.group),
-      ["Main", "Business", "Administration"],
+      ["Main", "Business"],
     );
     assert.deepEqual(
       adminGroups[0]?.items.map((i) => i.label),
-      ["Overview", "Menu Management", "Tables", "Table Sessions"],
+      ["Overview", "Menu Management", "Tables", "Table Sessions", "Kitchen"],
     );
     assert.deepEqual(
       adminGroups[1]?.items.map((i) => i.label),
-      ["Payments", "Reports"],
-    );
-    assert.deepEqual(
-      adminGroups[2]?.items.map((i) => i.label),
-      ["Staff Management"],
+      ["Reports"],
     );
 
     const staffItems = getNavItemsForRole("STAFF");
@@ -166,7 +162,7 @@ describe("UI/UX Stage 2 — Admin Layout & Dashboard Redesign", () => {
     assert.equal(kitchenItems[0]?.href, "/kitchen");
   });
 
-  it("upgrades StaffShell with sticky collapsible sidebar, tooltips, header breadcrumb, and mobile drawer", () => {
+  it("upgrades StaffShell with sticky collapsible sidebar, tooltips, header breadcrumb, and role-specific mobile navigation", () => {
     const shellSource = readFileSync(
       join(process.cwd(), "src", "components", "shared", "staff-shell.tsx"),
       "utf8",
@@ -178,7 +174,8 @@ describe("UI/UX Stage 2 — Admin Layout & Dashboard Redesign", () => {
     assert.ok(shellSource.includes("groupStaffNavItems"));
     assert.ok(shellSource.includes("getPageBreadcrumb"));
     assert.ok(shellSource.includes("lg:sticky lg:top-0 lg:flex lg:h-screen"));
-    assert.ok(shellSource.includes("mobile-staff-nav"));
+    assert.ok(shellSource.includes("Mobile bottom navigation"));
+    assert.ok(shellSource.includes("admin-more-sheet"));
   });
 
   it("renders AdminDashboardOverview KPI cards, quick actions, active orders, open sessions, and payment summary", () => {

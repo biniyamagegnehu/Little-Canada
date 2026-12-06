@@ -199,6 +199,31 @@ export function KitchenDashboard({
     };
   }, [isTabVisible, pollIncremental]);
 
+  // Sync mobile quick-filter bar from StaffShell with KitchenDashboard statusFilter
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleQuickFilter = (event: Event) => {
+      const custom = event as CustomEvent<KitchenStatusFilter>;
+      if (custom.detail) {
+        setStatusFilter(custom.detail);
+        setPage(1);
+      }
+    };
+    window.addEventListener("lc-kitchen-filter", handleQuickFilter);
+    return () => {
+      window.removeEventListener("lc-kitchen-filter", handleQuickFilter);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent<KitchenStatusFilter>("lc-kitchen-filter-changed", {
+        detail: statusFilter,
+      }),
+    );
+  }, [statusFilter]);
+
   async function handleStatusTransition(
     order: KitchenOrderDto,
     nextStatus: OrderStatus,

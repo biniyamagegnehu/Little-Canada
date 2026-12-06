@@ -217,16 +217,15 @@ describe("Phase 2.6 — Protected Staff Layouts & Role-Based Navigation", () => 
     );
   });
 
-  it("returns only permitted navigation items for each role", () => {
+  it("returns only permitted working navigation items for each role", () => {
     const adminLabels = getNavItemsForRole("ADMIN").map((i) => i.label);
     assert.deepEqual(adminLabels, [
       "Overview",
       "Menu Management",
       "Tables",
       "Table Sessions",
-      "Payments",
+      "Kitchen",
       "Reports",
-      "Staff Management",
     ]);
 
     const staffLabels = getNavItemsForRole("STAFF").map((i) => i.label);
@@ -234,23 +233,44 @@ describe("Phase 2.6 — Protected Staff Layouts & Role-Based Navigation", () => 
       "Overview",
       "Tables",
       "Table Sessions",
-      "Payments",
     ]);
 
     const kitchenLabels = getNavItemsForRole("KITCHEN").map((i) => i.label);
     assert.deepEqual(kitchenLabels, ["Kitchen Orders"]);
   });
 
-  it("implements active-link indicator, mobile navigation drawer, and logout redirect in StaffShell", () => {
+  it("implements role-specific mobile bottom nav, admin More sheet, kitchen quick filters, and logout redirect in StaffShell", () => {
     const shellSource = readFileSync(
       join(process.cwd(), "src", "components", "shared", "staff-shell.tsx"),
       "utf8",
     );
 
     assert.ok(shellSource.includes('aria-current={active ? "page" : undefined}'));
-    assert.ok(shellSource.includes("mobileMenuOpen"));
-    assert.ok(shellSource.includes('aria-controls="mobile-staff-nav"'));
+    assert.ok(shellSource.includes('aria-label="Mobile bottom navigation"'));
+    assert.ok(shellSource.includes('id="admin-more-sheet"'));
+    assert.ok(shellSource.includes('aria-label="Kitchen quick filters"'));
+    assert.ok(shellSource.includes('aria-label="Tablet staff navigation"'));
     assert.ok(shellSource.includes("logoutStaff()"));
     assert.ok(shellSource.includes('router.replace("/login")'));
+
+    const kitchenOrdersPage = readFileSync(
+      join(
+        process.cwd(),
+        "src",
+        "app",
+        "(staff)",
+        "kitchen",
+        "orders",
+        "page.tsx",
+      ),
+      "utf8",
+    );
+    assert.ok(kitchenOrdersPage.includes('redirect("/kitchen")'));
+
+    const staffPage = readFileSync(
+      join(process.cwd(), "src", "app", "(staff)", "staff", "page.tsx"),
+      "utf8",
+    );
+    assert.ok(staffPage.includes("StaffDashboardOverview"));
   });
 });
