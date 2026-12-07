@@ -54,10 +54,35 @@ function MenuIcon({ open }: { open: boolean }) {
 export function PublicNavbar() {
   const pathname = usePathname() ?? "/";
   const [openAtPath, setOpenAtPath] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
   const mobileMenuOpen = openAtPath === pathname;
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
+  const isHomePage = pathname === "/";
+  const isTransparentHero = isHomePage && !isScrolled && !mobileMenuOpen;
   const whatsAppUrl = getWhatsAppChatUrl(PUBLIC_BUSINESS_CONFIG);
+
+  useEffect(() => {
+    if (!isHomePage) return;
+
+    const updateNavBackground = () => {
+      const heroEl = document.getElementById("home-hero");
+      const navThreshold = 68;
+      if (heroEl) {
+        setIsScrolled(heroEl.getBoundingClientRect().bottom <= navThreshold);
+      } else {
+        setIsScrolled(window.scrollY >= window.innerHeight - navThreshold);
+      }
+    };
+
+    updateNavBackground();
+    window.addEventListener("scroll", updateNavBackground, { passive: true });
+    window.addEventListener("resize", updateNavBackground, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", updateNavBackground);
+      window.removeEventListener("resize", updateNavBackground);
+    };
+  }, [isHomePage]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -74,8 +99,15 @@ export function PublicNavbar() {
   }, [mobileMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-lc-border bg-lc-surface/95 backdrop-blur">
-      <div aria-hidden="true" className="h-1 w-full bg-lc-primary" />
+    <header
+      className={cn(
+        "z-40 transition-colors duration-200",
+        isHomePage ? "fixed inset-x-0 top-0" : "sticky top-0",
+        isTransparentHero
+          ? "border-b border-transparent bg-transparent text-white"
+          : "border-b border-lc-border bg-lc-surface/95 text-lc-text backdrop-blur",
+      )}
+    >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -83,7 +115,10 @@ export function PublicNavbar() {
           onClick={() => setOpenAtPath(null)}
           className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lc-primary"
         >
-          <BrandWordmark subtitle="" />
+          <BrandWordmark
+            subtitle=""
+            tone={isTransparentHero ? "light" : "brand"}
+          />
         </Link>
 
         {/* Desktop Navigation */}
@@ -97,9 +132,13 @@ export function PublicNavbar() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary",
-                  active
-                    ? "bg-lc-primary-soft text-lc-primary"
-                    : "text-lc-text-secondary hover:bg-lc-surface-muted hover:text-lc-text",
+                  isTransparentHero
+                    ? active
+                      ? "bg-white/20 text-white"
+                      : "text-white/90 hover:bg-white/15 hover:text-white"
+                    : active
+                      ? "bg-lc-primary-soft text-lc-primary"
+                      : "text-lc-text-secondary hover:bg-lc-surface-muted hover:text-lc-text",
                 )}
               >
                 {item.label}
@@ -135,7 +174,12 @@ export function PublicNavbar() {
             onClick={() =>
               setOpenAtPath((prev) => (prev === pathname ? null : pathname))
             }
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-lc-border bg-lc-surface text-lc-text transition-colors hover:bg-lc-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+            className={cn(
+              "inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary",
+              isTransparentHero
+                ? "border-white/30 bg-black/30 text-white hover:bg-black/50"
+                : "border-lc-border bg-lc-surface text-lc-text hover:bg-lc-surface-muted",
+            )}
           >
             <MenuIcon open={mobileMenuOpen} />
           </button>
