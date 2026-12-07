@@ -9,6 +9,7 @@ import { redirectIfAuthenticated } from "@/features/auth/route-guard";
 export const metadata: Metadata = {
   title: "Staff Sign In",
   description: "Sign in to your Little Canada staff account.",
+  robots: { index: false, follow: false },
 };
 
 async function LoginAuthGate() {

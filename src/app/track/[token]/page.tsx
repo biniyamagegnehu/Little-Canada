@@ -4,6 +4,7 @@ import { CustomerOrderTracker } from "@/features/orders/components/customer-orde
 
 export const metadata: Metadata = {
   title: "Order Tracking",
+  robots: { index: false, follow: false },
 };
 
 interface TrackOrderPageProps {

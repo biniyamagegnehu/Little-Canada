@@ -6,11 +6,13 @@ import {
   getWhatsAppChatUrl,
   PUBLIC_BUSINESS_CONFIG,
 } from "@/lib/config/public-business";
+import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicPageMetadata({
   title: "Contact",
   description: `Location, opening hours, phone, WhatsApp, and social links for ${PUBLIC_BUSINESS_CONFIG.businessName}.`,
-};
+  path: "/contact",
+});
 
 export default function PublicContactPage() {
   const { businessName, address, phone, openingHours } = PUBLIC_BUSINESS_CONFIG;

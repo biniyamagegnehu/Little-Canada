@@ -9,12 +9,15 @@ import { GalleryPreviewSection } from "@/features/public-site/components/gallery
 import { HeroVideoSection } from "@/features/public-site/components/hero-video-section";
 import { WelcomeSection } from "@/features/public-site/components/welcome-section";
 import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
+import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicPageMetadata({
   title: `${PUBLIC_BUSINESS_CONFIG.businessName} | ${PUBLIC_BUSINESS_CONFIG.tagline}`,
   description:
     "Discover Little Canada — handcrafted burgers, stone-baked pizzas, and café hospitality.",
-};
+  path: "/",
+  useRawTitle: true,
+});
 
 function publicAssetExists(assetPath: string): boolean {
   if (!assetPath.startsWith("/")) return false;

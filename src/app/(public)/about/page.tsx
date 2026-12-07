@@ -5,11 +5,13 @@ import { Suspense } from "react";
 import { getPublicMenu } from "@/features/menu/service";
 import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
 import { PUBLIC_GALLERY_ITEMS } from "@/lib/config/public-gallery";
+import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicPageMetadata({
   title: "About",
   description: `Learn about ${PUBLIC_BUSINESS_CONFIG.businessName} — freshly prepared burgers, stone-baked pizzas, and café hospitality.`,
-};
+  path: "/about",
+});
 
 async function OurFoodCategoriesLoader() {
   const menu = await getPublicMenu();

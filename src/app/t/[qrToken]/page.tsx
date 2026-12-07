@@ -4,6 +4,7 @@ import { CustomerOrderExperience } from "@/features/orders/components/customer-o
 
 export const metadata: Metadata = {
   title: "Table Ordering",
+  robots: { index: false, follow: false },
 };
 
 interface TableOrderPageProps {

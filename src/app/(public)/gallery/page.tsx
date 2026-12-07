@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { GalleryGrid } from "@/features/public-site/components/gallery-grid";
 import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
 import { PUBLIC_GALLERY_ITEMS } from "@/lib/config/public-gallery";
+import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicPageMetadata({
   title: "Gallery",
   description: `Food and café atmosphere gallery for ${PUBLIC_BUSINESS_CONFIG.businessName}.`,
-};
+  path: "/gallery",
+});
 
 export default function PublicGalleryPage() {
   return (
