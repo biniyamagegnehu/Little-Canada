@@ -3,7 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
+import {
+  PUBLIC_BUSINESS_CONFIG,
+  type HeroMediaConfig,
+} from "@/lib/config/public-business";
 
 interface HeroVideoSectionProps {
   hasVideoAsset?: boolean;
@@ -14,47 +17,144 @@ interface NetworkInformationLike {
   saveData?: boolean;
 }
 
+function buildYouTubeEmbedUrl(videoId: string): string {
+  const params = new URLSearchParams({
+    autoplay: "1",
+    mute: "1",
+    controls: "0",
+    disablekb: "1",
+    fs: "0",
+    iv_load_policy: "3",
+    cc_load_policy: "0",
+    loop: "1",
+    playlist: videoId,
+    playsinline: "1",
+    enablejsapi: "1",
+    rel: "0",
+    modestbranding: "1",
+  });
+  return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+}
+
+interface HeroBackgroundPlayerProps {
+  heroMedia: HeroMediaConfig;
+  hasVideoAsset: boolean;
+  onPlaybackError: () => void;
+}
+
+/**
+ * Isolated background video renderer supporting YouTube (temporary/demo)
+ * and client-owned MP4 assets without coupling to hero layout markup.
+ */
+function HeroBackgroundPlayer({
+  heroMedia,
+  hasVideoAsset,
+  onPlaybackError,
+}: HeroBackgroundPlayerProps) {
+  const [frameReady, setFrameReady] = useState(false);
+
+  if (heroMedia.provider === "youtube") {
+    const videoId = heroMedia.youtubeVideoId.trim();
+    if (!videoId) return null;
+
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
+      >
+        <iframe
+          src={buildYouTubeEmbedUrl(videoId)}
+          title={`${PUBLIC_BUSINESS_CONFIG.businessName} background video`}
+          tabIndex={-1}
+          aria-hidden="true"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={() => {
+            setTimeout(() => setFrameReady(true), 450);
+          }}
+          onError={onPlaybackError}
+          className={`pointer-events-none absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2 border-0 transition-opacity duration-500 ${
+            frameReady ? "opacity-100" : "opacity-0"
+          }`}
+        />
+      </div>
+    );
+  }
+
+  if (!hasVideoAsset || !heroMedia.videoSrc) {
+    return null;
+  }
+
+  return (
+    <video
+      aria-hidden="true"
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      onError={onPlaybackError}
+      className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover"
+    >
+      <source src={heroMedia.videoSrc} type="video/mp4" />
+    </video>
+  );
+}
+
 export function HeroVideoSection({
   hasVideoAsset = false,
   hasPosterAsset = false,
 }: HeroVideoSectionProps) {
-  const { businessName, tagline, heroMedia } = PUBLIC_BUSINESS_CONFIG;
-  const [preferStaticFallback, setPreferStaticFallback] = useState(false);
-  const [videoErrored, setVideoErrored] = useState(false);
+  const { businessName, heroMedia } = PUBLIC_BUSINESS_CONFIG;
+  const [preferStaticFallback, setPreferStaticFallback] = useState(true);
+  const [playerErrored, setPlayerErrored] = useState(false);
 
   useEffect(() => {
     const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const mobileQuery = window.matchMedia?.("(max-width: 767px)");
     const connection = (
       navigator as Navigator & { connection?: NetworkInformationLike }
     ).connection;
 
-    const evaluatePreferences = () => {
+    const evaluatePlaybackConditions = () => {
       const reducedMotion = Boolean(motionQuery?.matches);
+      const isMobileViewport = Boolean(mobileQuery?.matches);
       const saveData = Boolean(connection?.saveData);
-      setPreferStaticFallback(reducedMotion || saveData);
+      setPreferStaticFallback(reducedMotion || isMobileViewport || saveData);
     };
 
-    evaluatePreferences();
-    motionQuery?.addEventListener("change", evaluatePreferences);
-    return () => motionQuery?.removeEventListener("change", evaluatePreferences);
+    evaluatePlaybackConditions();
+    motionQuery?.addEventListener("change", evaluatePlaybackConditions);
+    mobileQuery?.addEventListener("change", evaluatePlaybackConditions);
+    return () => {
+      motionQuery?.removeEventListener("change", evaluatePlaybackConditions);
+      mobileQuery?.removeEventListener("change", evaluatePlaybackConditions);
+    };
   }, []);
 
-  const shouldRenderVideo =
-    hasVideoAsset && !preferStaticFallback && !videoErrored;
+  const shouldRenderPlayer =
+    heroMedia.enableBackgroundPlayback &&
+    !preferStaticFallback &&
+    !playerErrored;
+
+  const youtubePosterUrl =
+    heroMedia.provider === "youtube" && heroMedia.youtubeVideoId.trim()
+      ? `https://i.ytimg.com/vi/${encodeURIComponent(heroMedia.youtubeVideoId.trim())}/hqdefault.jpg`
+      : null;
 
   return (
     <section
       aria-label={`${businessName} hero`}
-      className="relative isolate flex min-h-[72vh] w-full items-center overflow-hidden bg-slate-950 text-white sm:min-h-[82vh]"
+      className="relative isolate flex min-h-[100svh] w-full flex-col items-center justify-center overflow-hidden bg-slate-950 pt-16 text-white"
     >
-      {/* Atmospheric brand backdrop / fallback when video or poster is not yet supplied */}
+      {/* Atmospheric charcoal + Canadian-red fallback backdrop */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top_right,rgba(198,40,40,0.34),transparent_52%),linear-gradient(135deg,#0f172a_0%,#1e293b_52%,#111827_100%)]"
+        className="absolute inset-0 -z-30 bg-[radial-gradient(circle_at_top_center,rgba(198,40,40,0.28),transparent_58%),linear-gradient(160deg,#090d16_0%,#111827_55%,#18181b_100%)]"
       />
 
-      {/* Poster fallback image when available and video is disabled/errored */}
-      {hasPosterAsset && !shouldRenderVideo ? (
+      {/* Configurable poster image placed behind the video player */}
+      {hasPosterAsset ? (
         <Image
           src={heroMedia.posterSrc}
           alt=""
@@ -62,68 +162,75 @@ export function HeroVideoSection({
           priority
           sizes="100vw"
           aria-hidden="true"
-          className="-z-10 object-cover"
+          className="-z-[25] object-cover"
+        />
+      ) : youtubePosterUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={youtubePosterUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-[25] h-full w-full object-cover"
         />
       ) : null}
 
-      {/* Configurable muted looping hero video */}
-      {shouldRenderVideo ? (
-        <video
-          aria-hidden="true"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster={hasPosterAsset ? heroMedia.posterSrc : undefined}
-          onError={() => setVideoErrored(true)}
-          className="absolute inset-0 -z-10 h-full w-full object-cover"
-        >
-          <source src={heroMedia.videoSrc} type="video/mp4" />
-        </video>
+      {/* Background video player (desktop, motion-allowed, non-saveData) */}
+      {shouldRenderPlayer ? (
+        <HeroBackgroundPlayer
+          heroMedia={heroMedia}
+          hasVideoAsset={hasVideoAsset}
+          onPlaybackError={() => setPlayerErrored(true)}
+        />
       ) : null}
 
-      {/* Dark scrim overlay for readable white typography in all themes */}
+      {/* Dark gradient scrim for crisp foreground legibility */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-b from-black/70 via-black/45 to-black/80"
+        className="absolute inset-0 -z-10 bg-gradient-to-b from-black/75 via-black/55 to-black/85"
       />
 
-      <div className="mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
-        <div className="max-w-2xl space-y-6">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-xs">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-xs bg-lc-primary"
-            />
-            {tagline}
-          </p>
+      {/* Centered editorial foreground content */}
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 py-20 text-center sm:px-6 lg:px-8">
+        <p className="inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-black/30 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-white/95 backdrop-blur-xs sm:text-xs">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-xs bg-lc-primary"
+          />
+          BURGERS &bull; PIZZA &bull; CAFÉ
+        </p>
 
-          <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
-            {businessName}
-          </h1>
+        <h1 className="mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-7xl">
+          Good Food. Great Moments.
+        </h1>
 
-          {/* Temporary neutral intro copy — replace with client-approved hero copy */}
-          <p className="max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
-            Freshly prepared burgers, stone-baked pizzas, and welcoming café
-            hospitality crafted for dine-in guests.
-          </p>
+        <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg lg:text-xl">
+          Discover the taste of Little Canada — made for good moments and great
+          company.
+        </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Link
-              href="/menu"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-lc-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              Explore Menu
-            </Link>
-            <Link
-              href="/contact"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/35 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-xs transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              Visit &amp; Contact
-            </Link>
-          </div>
+        <div className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row sm:gap-4">
+          <Link
+            href="/menu"
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-lc-primary px-7 py-3 text-sm font-semibold tracking-wide text-white shadow-sm transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+          >
+            Explore Our Menu
+          </Link>
+          <Link
+            href="/about"
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-white/40 bg-white/10 px-7 py-3 text-sm font-semibold tracking-wide text-white backdrop-blur-xs transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+          >
+            Our Story
+          </Link>
         </div>
+      </div>
+
+      {/* Subtle bottom scroll indicator */}
+      <div
+        aria-hidden="true"
+        className="pb-6 text-center text-[11px] font-medium uppercase tracking-[0.25em] text-white/65"
+      >
+        <span className="block">Scroll</span>
+        <span className="mx-auto mt-1.5 block h-5 w-px bg-white/40" />
       </div>
     </section>
   );

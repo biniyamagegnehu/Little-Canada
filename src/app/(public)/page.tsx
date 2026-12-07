@@ -50,8 +50,9 @@ function FeaturedMenuFallback() {
 }
 
 export default function PublicHomePage() {
-  const { videoSrc, posterSrc } = PUBLIC_BUSINESS_CONFIG.heroMedia;
-  const hasVideoAsset = publicAssetExists(videoSrc);
+  const { provider, videoSrc, posterSrc } = PUBLIC_BUSINESS_CONFIG.heroMedia;
+  const hasVideoAsset =
+    provider === "mp4" ? publicAssetExists(videoSrc) : false;
   const hasPosterAsset = publicAssetExists(posterSrc);
 
   return (

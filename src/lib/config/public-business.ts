@@ -11,10 +11,18 @@ export interface SocialLinksConfig {
   readonly tiktok: string;
 }
 
+export type HeroVideoProvider = "youtube" | "mp4";
+
 export interface HeroMediaConfig {
+  readonly provider: HeroVideoProvider;
+  /** YouTube video ID when `provider === "youtube"` (e.g. "Y8QpDHaw990"). */
+  readonly youtubeVideoId: string;
+  /** Local `/videos/...` or hosted MP4 path when `provider === "mp4"`. */
   readonly videoSrc: string;
   readonly posterSrc: string;
   readonly alt: string;
+  /** Set to `false` to disable background video playback and show poster fallback only. */
+  readonly enableBackgroundPlayback: boolean;
 }
 
 export interface PublicBusinessConfig {
@@ -74,9 +82,12 @@ export const PUBLIC_BUSINESS_CONFIG: PublicBusinessConfig = {
     tiktok: "",
   },
   heroMedia: {
+    provider: "youtube",
+    youtubeVideoId: "Y8QpDHaw990",
     videoSrc: "/videos/hero-demo.mp4",
     posterSrc: "/images/hero/hero-poster.webp",
     alt: "Little Canada café and kitchen",
+    enableBackgroundPlayback: true,
   },
 };
 
