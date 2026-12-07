@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import {
   createAdminProduct,
   deleteAdminProduct,
@@ -266,28 +272,26 @@ export function ProductManager() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href="/admin/menu"
-            className="text-xs font-semibold text-[#D80621] hover:underline"
-          >
-            ← Back to Menu Management
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#222222]">
-            Products
-          </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
-            Manage menu items, prices, stock availability, and visibility.
-          </p>
-        </div>
+    <PageContainer className="space-y-6">
+      <div className="space-y-2">
         <Link
-          href="/admin/menu/categories"
-          className="inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-4 py-2 text-sm font-semibold text-[#222222] hover:bg-[#EAEAEA]"
+          href="/admin/menu"
+          className="inline-flex items-center text-xs font-semibold text-lc-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
         >
-          Go to Categories
+          ← Back to Menu Management
         </Link>
+        <PageHeader
+          eyebrow="Menu Catalogue"
+          title="Products"
+          description="Manage menu items, prices, stock availability, and visibility."
+          actions={
+            <Link href="/admin/menu/categories">
+              <Button type="button" variant="secondary" className="h-10">
+                Go to Categories
+              </Button>
+            </Link>
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -295,17 +299,17 @@ export function ProductManager() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="h-fit space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm"
+          className="h-fit space-y-4 rounded-2xl border border-lc-border bg-lc-surface p-5 shadow-sm sm:p-6"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-[#222222]">
+            <h2 className="text-lg font-semibold text-lc-text">
               {editingId ? "Edit Product" : "New Product"}
             </h2>
             {editingId ? (
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs font-medium text-[#6B7280] hover:text-[#222222]"
+                className="text-xs font-medium text-lc-text-secondary hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary"
               >
                 Cancel edit
               </button>
@@ -315,7 +319,7 @@ export function ProductManager() {
           {formError ? (
             <div
               role="alert"
-              className="rounded-lg border border-[#D80621]/30 bg-[#D80621]/5 px-3 py-2 text-sm font-medium text-[#D80621]"
+              className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-sm font-medium text-lc-danger"
             >
               {formError}
             </div>
@@ -323,12 +327,12 @@ export function ProductManager() {
 
           <div className="space-y-1.5">
             <Label htmlFor="prod-category">Category</Label>
-            <select
+            <Select
               id="prod-category"
               value={form.categoryId}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
               disabled={isSubmitting || categories.length === 0}
-              className="w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2.5 text-sm text-[#222222] focus:border-[#D80621] focus:bg-white focus:outline-none disabled:opacity-60"
+              hasError={Boolean(fieldErrors.categoryId)}
             >
               {categories.length === 0 ? (
                 <option value="">No categories available</option>
@@ -340,9 +344,9 @@ export function ProductManager() {
                   </option>
                 ))
               )}
-            </select>
+            </Select>
             {fieldErrors.categoryId ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.categoryId}
               </p>
             ) : null}
@@ -360,35 +364,57 @@ export function ProductManager() {
               required
             />
             {fieldErrors.name ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.name}
               </p>
             ) : null}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="prod-price">Price</Label>
-            <Input
-              id="prod-price"
-              type="text"
-              inputMode="decimal"
-              value={form.price}
-              onChange={(e) => setForm({ ...form, price: e.target.value })}
-              placeholder="14.50"
-              hasError={Boolean(fieldErrors.price)}
-              disabled={isSubmitting}
-              required
-            />
-            {fieldErrors.price ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
-                {fieldErrors.price}
-              </p>
-            ) : null}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-price">Price</Label>
+              <Input
+                id="prod-price"
+                type="text"
+                inputMode="decimal"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                placeholder="14.50"
+                hasError={Boolean(fieldErrors.price)}
+                disabled={isSubmitting}
+                required
+              />
+              {fieldErrors.price ? (
+                <p role="alert" className="text-xs font-medium text-lc-danger">
+                  {fieldErrors.price}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-sort-order">Display Order</Label>
+              <Input
+                id="prod-sort-order"
+                type="number"
+                min={0}
+                value={form.sortOrder}
+                onChange={(e) =>
+                  setForm({ ...form, sortOrder: e.target.value })
+                }
+                hasError={Boolean(fieldErrors.sortOrder)}
+                disabled={isSubmitting}
+              />
+              {fieldErrors.sortOrder ? (
+                <p role="alert" className="text-xs font-medium text-lc-danger">
+                  {fieldErrors.sortOrder}
+                </p>
+              ) : null}
+            </div>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="prod-description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="prod-description"
               rows={3}
               value={form.description}
@@ -397,16 +423,16 @@ export function ProductManager() {
               }
               placeholder="Ingredients or short note"
               disabled={isSubmitting}
-              className="w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 py-2 text-sm text-[#222222] placeholder:text-[#6B7280] focus:border-[#D80621] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D80621]/20 disabled:opacity-60"
+              hasError={Boolean(fieldErrors.description)}
             />
             {fieldErrors.description ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.description}
               </p>
             ) : null}
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-lc-border pt-3">
             <Label htmlFor="prod-image-file">Product Image (optional)</Label>
             <input
               id="prod-image-file"
@@ -414,31 +440,31 @@ export function ProductManager() {
               accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={handleImageFileChange}
               disabled={isSubmitting || isUploadingImage}
-              className="block w-full cursor-pointer rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2 text-xs text-[#222222] file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-[#D80621] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#B8051C] disabled:cursor-not-allowed disabled:opacity-60"
+              className="block w-full cursor-pointer rounded-lg border border-lc-border bg-lc-surface-muted px-3 py-2 text-xs text-lc-text file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-lc-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-lc-primary-foreground hover:file:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-lc-primary disabled:cursor-not-allowed disabled:opacity-60"
             />
-            <p className="text-[11px] text-[#6B7280]">
+            <p className="text-[11px] text-lc-text-secondary">
               Accepted formats: JPEG, PNG, WebP, GIF (max 5 MB).
             </p>
             {isUploadingImage ? (
-              <p className="text-xs font-medium text-[#6B7280]">
+              <p className="text-xs font-medium text-lc-text-secondary">
                 Uploading image...
               </p>
             ) : null}
             {imageUploadError ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {imageUploadError}
               </p>
             ) : null}
             {form.imageUrl ? (
-              <div className="flex items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] p-2">
+              <div className="flex items-center gap-3 rounded-lg border border-lc-border bg-lc-surface-muted p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={form.imageUrl}
                   alt={form.name || "Product preview"}
-                  className="h-12 w-12 rounded-md object-cover"
+                  className="h-12 w-12 rounded-md border border-lc-border object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-[#222222]">
+                  <p className="truncate text-xs font-medium text-lc-text">
                     Image uploaded
                   </p>
                 </div>
@@ -446,39 +472,21 @@ export function ProductManager() {
                   type="button"
                   onClick={() => setForm((prev) => ({ ...prev, imageUrl: "" }))}
                   disabled={isSubmitting || isUploadingImage}
-                  className="text-xs font-semibold text-[#D80621] hover:underline"
+                  className="text-xs font-semibold text-lc-danger hover:underline focus-visible:outline-2 focus-visible:outline-lc-primary"
                 >
                   Remove
                 </button>
               </div>
             ) : null}
             {fieldErrors.imageUrl ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.imageUrl}
               </p>
             ) : null}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="prod-sort-order">Display Order</Label>
-            <Input
-              id="prod-sort-order"
-              type="number"
-              min={0}
-              value={form.sortOrder}
-              onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-              hasError={Boolean(fieldErrors.sortOrder)}
-              disabled={isSubmitting}
-            />
-            {fieldErrors.sortOrder ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
-                {fieldErrors.sortOrder}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <label className="flex items-center gap-2 text-sm font-medium text-[#222222]">
+          <div className="space-y-2 border-t border-lc-border pt-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
               <input
                 type="checkbox"
                 checked={form.isAvailable}
@@ -486,11 +494,11 @@ export function ProductManager() {
                   setForm({ ...form, isAvailable: e.target.checked })
                 }
                 disabled={isSubmitting}
-                className="h-4 w-4 accent-[#D80621]"
+                className="h-4 w-4 accent-lc-primary"
               />
               Available for ordering
             </label>
-            <label className="flex items-center gap-2 text-sm font-medium text-[#222222]">
+            <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
               <input
                 type="checkbox"
                 checked={form.isActive}
@@ -498,7 +506,7 @@ export function ProductManager() {
                   setForm({ ...form, isActive: e.target.checked })
                 }
                 disabled={isSubmitting}
-                className="h-4 w-4 accent-[#D80621]"
+                className="h-4 w-4 accent-lc-primary"
               />
               Active on public menu
             </label>
@@ -507,7 +515,7 @@ export function ProductManager() {
           <Button
             type="submit"
             disabled={isSubmitting || categories.length === 0}
-            className="w-full"
+            className="h-10 w-full"
           >
             {isSubmitting
               ? editingId
@@ -521,7 +529,7 @@ export function ProductManager() {
 
         {/* Product List & Filters */}
         <div className="space-y-4 lg:col-span-2">
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="prod-search" className="sr-only">
                 Search products
@@ -538,14 +546,13 @@ export function ProductManager() {
               />
             </div>
 
-            <select
+            <Select
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => {
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2 text-sm text-[#222222] focus:border-[#D80621] focus:bg-white focus:outline-none"
             >
               <option value="">All categories</option>
               {categories.map((cat) => (
@@ -553,10 +560,10 @@ export function ProductManager() {
                   {cat.name}
                 </option>
               ))}
-            </select>
+            </Select>
 
             <div className="grid grid-cols-2 gap-2">
-              <select
+              <Select
                 aria-label="Filter by availability"
                 value={availabilityFilter}
                 onChange={(e) => {
@@ -565,146 +572,272 @@ export function ProductManager() {
                   );
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2 text-sm text-[#222222] focus:border-[#D80621] focus:bg-white focus:outline-none"
               >
                 <option value="all">All stock</option>
                 <option value="true">Available</option>
                 <option value="false">Unavailable</option>
-              </select>
+              </Select>
 
-              <select
+              <Select
                 aria-label="Filter by active status"
                 value={activeFilter}
                 onChange={(e) => {
                   setActiveFilter(e.target.value as "all" | "true" | "false");
                   setPage(1);
                 }}
-                className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2 text-sm text-[#222222] focus:border-[#D80621] focus:bg-white focus:outline-none"
               >
                 <option value="all">All visibility</option>
                 <option value="true">Active</option>
                 <option value="false">Inactive</option>
-              </select>
+              </Select>
             </div>
           </div>
 
           {listError ? (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-[#D80621]/30 bg-white p-4 text-sm font-medium text-[#D80621]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-lc-danger-border bg-lc-danger-bg p-4 text-sm font-medium text-lc-danger"
             >
               <span>{listError}</span>
-              <Button type="button" variant="secondary" onClick={loadProducts}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadProducts}
+              >
                 Retry
               </Button>
             </div>
           ) : null}
 
           {isLoading ? (
-            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
-              Loading products...
+            <div className="space-y-3">
+              <p className="sr-only">Loading products...</p>
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
             </div>
           ) : products.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
-              No products match your current filters.
-            </div>
+            <EmptyState
+              title="No products match your current filters."
+              description="Try clearing your search or filters, or create a new menu product."
+            />
           ) : (
-            <div className="space-y-3">
-              {products.map((product) => (
-                <div
-                  key={product.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm sm:flex-row sm:items-center"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    {product.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="h-14 w-14 shrink-0 rounded-lg border border-[#E5E7EB] object-cover"
-                      />
-                    ) : null}
-                    <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-[#222222]">
-                        {product.name}
-                      </h3>
-                      <span className="text-sm font-bold text-[#222222]">
-                        {formatCurrency(product.price)}
-                      </span>
-                      <span
-                        className={
-                          product.isAvailable
-                            ? "rounded bg-[#F5F5F5] px-2 py-0.5 text-xs font-semibold text-[#222222]"
-                            : "rounded bg-[#D80621]/10 px-2 py-0.5 text-xs font-semibold text-[#D80621]"
-                        }
-                      >
-                        {product.isAvailable ? "Available" : "Unavailable"}
-                      </span>
-                      <span
-                        className={
-                          product.isActive
-                            ? "rounded border border-[#E5E7EB] bg-white px-2 py-0.5 text-xs font-medium text-[#6B7280]"
-                            : "rounded bg-[#222222] px-2 py-0.5 text-xs font-medium text-white"
-                        }
-                      >
-                        {product.isActive ? "Active" : "Inactive"}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#6B7280]">
-                      Category: {product.categoryName} • Order:{" "}
-                      {product.sortOrder}
-                    </p>
-                    {product.description ? (
-                      <p className="text-sm text-[#6B7280]">
-                        {product.description}
-                      </p>
-                    ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => startEdit(product)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => handleToggleAvailability(product)}
-                    >
-                      {product.isAvailable
-                        ? "Mark Unavailable"
-                        : "Mark Available"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => handleToggleActive(product)}
-                    >
-                      {product.isActive ? "Deactivate" : "Activate"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="text-[#D80621] hover:bg-[#D80621]/10 hover:text-[#D80621]"
-                      onClick={() => {
-                        setDeleteError(null);
-                        setDeleteTarget(product);
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  </div>
+            <div className="space-y-4">
+              {/* Wide Desktop Table (>= 1280px) */}
+              <div className="hidden overflow-hidden rounded-2xl border border-lc-border bg-lc-surface shadow-sm xl:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-lc-border bg-lc-surface-muted text-xs font-semibold uppercase tracking-wide text-lc-text-secondary">
+                        <th className="px-4 py-3">Product</th>
+                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3 text-right">Price</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-lc-border">
+                      {products.map((product) => (
+                        <tr
+                          key={product.id}
+                          className="transition-colors hover:bg-lc-surface-muted/60"
+                        >
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              {product.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={product.imageUrl}
+                                  alt={product.name}
+                                  className="h-10 w-10 shrink-0 rounded-lg border border-lc-border object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-lc-border bg-lc-surface-muted text-[10px] font-medium text-lc-text-secondary">
+                                  No img
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-lc-text">
+                                  {product.name}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-lc-text-secondary">
+                            {product.categoryName}
+                          </td>
+                          <td className="px-4 py-3 text-right font-bold text-lc-text">
+                            {formatCurrency(product.price)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              <Badge
+                                variant={
+                                  product.isAvailable ? "success" : "danger"
+                                }
+                              >
+                                {product.isAvailable
+                                  ? "Available"
+                                  : "Unavailable"}
+                              </Badge>
+                              <Badge
+                                variant={
+                                  product.isActive ? "neutral" : "warning"
+                                }
+                              >
+                                {product.isActive ? "Active" : "Inactive"}
+                              </Badge>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => startEdit(product)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  handleToggleAvailability(product)
+                                }
+                              >
+                                {product.isAvailable
+                                  ? "Mark Unavailable"
+                                  : "Mark Available"}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => handleToggleActive(product)}
+                              >
+                                {product.isActive ? "Deactivate" : "Activate"}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="text-lc-danger hover:bg-lc-danger-bg hover:text-lc-danger"
+                                onClick={() => {
+                                  setDeleteError(null);
+                                  setDeleteTarget(product);
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
+              </div>
+
+              {/* Mobile & Tablet Cards (< 1280px) */}
+              <div className="space-y-3 xl:hidden">
+                {products.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex flex-col justify-between gap-4 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:p-5"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      {product.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          className="h-14 w-14 shrink-0 rounded-xl border border-lc-border object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-lc-border bg-lc-surface-muted text-[11px] font-medium text-lc-text-secondary">
+                          No img
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <h3 className="text-base font-semibold text-lc-text">
+                            {product.name}
+                          </h3>
+                          <span className="text-sm font-bold text-lc-primary">
+                            {formatCurrency(product.price)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-lc-text-secondary">
+                          {product.categoryName} • Order: {product.sortOrder}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge
+                            variant={product.isAvailable ? "success" : "danger"}
+                          >
+                            {product.isAvailable ? "Available" : "Unavailable"}
+                          </Badge>
+                          <Badge
+                            variant={product.isActive ? "neutral" : "warning"}
+                          >
+                            {product.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => startEdit(product)}
+                        className="h-9"
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleToggleAvailability(product)}
+                        className="h-9"
+                      >
+                        {product.isAvailable
+                          ? "Mark Unavailable"
+                          : "Mark Available"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleToggleActive(product)}
+                        className="h-9"
+                      >
+                        {product.isActive ? "Deactivate" : "Activate"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 text-lc-danger hover:bg-lc-danger-bg hover:text-lc-danger"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget(product);
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
               {pagination.totalPages > 1 ? (
-                <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-sm">
-                  <span className="text-[#6B7280]">
+                <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-lc-border bg-lc-surface px-4 py-3 text-sm sm:flex-row">
+                  <span className="text-lc-text-secondary">
                     Page {pagination.page} of {pagination.totalPages} (
                     {pagination.total} total)
                   </span>
@@ -749,6 +882,6 @@ export function ProductManager() {
         }}
         onConfirm={handleConfirmDelete}
       />
-    </section>
+    </PageContainer>
   );
 }

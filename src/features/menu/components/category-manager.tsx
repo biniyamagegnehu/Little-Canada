@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import {
   createAdminCategory,
   deleteAdminCategory,
@@ -180,28 +186,26 @@ export function CategoryManager() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href="/admin/menu"
-            className="text-xs font-semibold text-[#D80621] hover:underline"
-          >
-            ← Back to Menu Management
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#222222]">
-            Categories
-          </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
-            Create, organize, activate, and remove menu categories.
-          </p>
-        </div>
+    <PageContainer className="space-y-6">
+      <div className="space-y-2">
         <Link
-          href="/admin/menu/products"
-          className="inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-4 py-2 text-sm font-semibold text-[#222222] hover:bg-[#EAEAEA]"
+          href="/admin/menu"
+          className="inline-flex items-center text-xs font-semibold text-lc-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
         >
-          Go to Products
+          ← Back to Menu Management
         </Link>
+        <PageHeader
+          eyebrow="Menu Catalogue"
+          title="Categories"
+          description="Create, organize, activate, and remove menu categories."
+          actions={
+            <Link href="/admin/menu/products">
+              <Button type="button" variant="secondary" className="h-10">
+                Go to Products
+              </Button>
+            </Link>
+          }
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -209,17 +213,17 @@ export function CategoryManager() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="h-fit space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm"
+          className="h-fit space-y-4 rounded-2xl border border-lc-border bg-lc-surface p-5 shadow-sm sm:p-6"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-[#222222]">
+            <h2 className="text-lg font-semibold text-lc-text">
               {editingId ? "Edit Category" : "New Category"}
             </h2>
             {editingId ? (
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs font-medium text-[#6B7280] hover:text-[#222222]"
+                className="text-xs font-medium text-lc-text-secondary hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary"
               >
                 Cancel edit
               </button>
@@ -229,7 +233,7 @@ export function CategoryManager() {
           {formError ? (
             <div
               role="alert"
-              className="rounded-lg border border-[#D80621]/30 bg-[#D80621]/5 px-3 py-2 text-sm font-medium text-[#D80621]"
+              className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-sm font-medium text-lc-danger"
             >
               {formError}
             </div>
@@ -247,7 +251,7 @@ export function CategoryManager() {
               required
             />
             {fieldErrors.name ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.name}
               </p>
             ) : null}
@@ -255,7 +259,7 @@ export function CategoryManager() {
 
           <div className="space-y-1.5">
             <Label htmlFor="cat-description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="cat-description"
               rows={3}
               value={form.description}
@@ -264,10 +268,10 @@ export function CategoryManager() {
               }
               placeholder="Short category description"
               disabled={isSubmitting}
-              className="w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3.5 py-2 text-sm text-[#222222] placeholder:text-[#6B7280] focus:border-[#D80621] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D80621]/20 disabled:opacity-60"
+              hasError={Boolean(fieldErrors.description)}
             />
             {fieldErrors.description ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.description}
               </p>
             ) : null}
@@ -285,24 +289,24 @@ export function CategoryManager() {
               disabled={isSubmitting}
             />
             {fieldErrors.sortOrder ? (
-              <p role="alert" className="text-xs font-medium text-[#D80621]">
+              <p role="alert" className="text-xs font-medium text-lc-danger">
                 {fieldErrors.sortOrder}
               </p>
             ) : null}
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-medium text-[#222222]">
+          <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
             <input
               type="checkbox"
               checked={form.isActive}
               onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
               disabled={isSubmitting}
-              className="h-4 w-4 accent-[#D80621]"
+              className="h-4 w-4 accent-lc-primary"
             />
             Active on public menu
           </label>
 
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button type="submit" disabled={isSubmitting} className="h-10 w-full">
             {isSubmitting
               ? editingId
                 ? "Saving..."
@@ -315,7 +319,7 @@ export function CategoryManager() {
 
         {/* Category List */}
         <div className="space-y-4 lg:col-span-2">
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:flex-row">
+          <div className="flex flex-col gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:flex-row">
             <div className="flex-1">
               <Label htmlFor="cat-search" className="sr-only">
                 Search categories
@@ -331,75 +335,76 @@ export function CategoryManager() {
                 placeholder="Search categories by name..."
               />
             </div>
-            <div>
+            <div className="sm:w-44">
               <Label htmlFor="cat-status-filter" className="sr-only">
                 Filter by status
               </Label>
-              <select
+              <Select
                 id="cat-status-filter"
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value as "all" | "true" | "false");
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-3 py-2.5 text-sm text-[#222222] focus:border-[#D80621] focus:bg-white focus:outline-none"
               >
                 <option value="all">All statuses</option>
                 <option value="true">Active only</option>
                 <option value="false">Inactive only</option>
-              </select>
+              </Select>
             </div>
           </div>
 
           {listError ? (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-[#D80621]/30 bg-white p-4 text-sm font-medium text-[#D80621]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-lc-danger-border bg-lc-danger-bg p-4 text-sm font-medium text-lc-danger"
             >
               <span>{listError}</span>
-              <Button type="button" variant="secondary" onClick={loadCategories}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={loadCategories}
+              >
                 Retry
               </Button>
             </div>
           ) : null}
 
           {isLoading ? (
-            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
-              Loading categories...
+            <div className="space-y-3">
+              <p className="sr-only">Loading categories...</p>
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
             </div>
           ) : categories.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
-              No categories found. Create a category using the form to get
-              started.
-            </div>
+            <EmptyState
+              title="No categories found."
+              description="Create a category using the form to get started."
+            />
           ) : (
             <div className="space-y-3">
               {categories.map((category) => (
                 <div
                   key={category.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-lc-border bg-lc-surface p-5 shadow-sm sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-[#222222]">
+                      <h3 className="text-base font-semibold text-lc-text">
                         {category.name}
                       </h3>
-                      <span
-                        className={
-                          category.isActive
-                            ? "rounded bg-[#F5F5F5] px-2 py-0.5 text-xs font-semibold text-[#222222]"
-                            : "rounded bg-[#D80621]/10 px-2 py-0.5 text-xs font-semibold text-[#D80621]"
-                        }
-                      >
+                      <Badge variant={category.isActive ? "success" : "danger"}>
                         {category.isActive ? "Active" : "Inactive"}
-                      </span>
-                      <span className="text-xs text-[#6B7280]">
+                      </Badge>
+                      <span className="text-xs text-lc-text-secondary">
                         Order: {category.sortOrder} • {category.productCount}{" "}
                         {category.productCount === 1 ? "product" : "products"}
                       </span>
                     </div>
                     {category.description ? (
-                      <p className="text-sm text-[#6B7280]">
+                      <p className="text-sm text-lc-text-secondary">
                         {category.description}
                       </p>
                     ) : null}
@@ -409,21 +414,26 @@ export function CategoryManager() {
                     <Button
                       type="button"
                       variant="secondary"
+                      size="sm"
                       onClick={() => startEdit(category)}
+                      className="h-9"
                     >
                       Edit
                     </Button>
                     <Button
                       type="button"
                       variant="secondary"
+                      size="sm"
                       onClick={() => handleToggleActive(category)}
+                      className="h-9"
                     >
                       {category.isActive ? "Deactivate" : "Activate"}
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
-                      className="text-[#D80621] hover:bg-[#D80621]/10 hover:text-[#D80621]"
+                      size="sm"
+                      className="h-9 text-lc-danger hover:bg-lc-danger-bg hover:text-lc-danger"
                       onClick={() => {
                         setDeleteError(null);
                         setDeleteTarget(category);
@@ -436,8 +446,8 @@ export function CategoryManager() {
               ))}
 
               {pagination.totalPages > 1 ? (
-                <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-sm">
-                  <span className="text-[#6B7280]">
+                <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-lc-border bg-lc-surface px-4 py-3 text-sm sm:flex-row">
+                  <span className="text-lc-text-secondary">
                     Page {pagination.page} of {pagination.totalPages} (
                     {pagination.total} total)
                   </span>
@@ -482,6 +492,6 @@ export function CategoryManager() {
         }}
         onConfirm={handleConfirmDelete}
       />
-    </section>
+    </PageContainer>
   );
 }

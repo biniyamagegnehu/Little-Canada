@@ -4,6 +4,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/spinner";
+import {
   fetchMenuOverviewStats,
   type MenuOverviewStats,
 } from "@/features/menu/menu-client";
@@ -39,47 +48,49 @@ export function MenuOverviewPanel() {
   }, [refreshKey]);
 
   return (
-    <section className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-col gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold tracking-wide text-[#D80621] uppercase">
-            Administration
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#222222]">
-            Menu Management
-          </h1>
-          <p className="mt-1 text-sm text-[#6B7280]">
-            Manage café categories, menu items, pricing, and availability.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/admin/menu/categories"
-            className="inline-flex items-center justify-center rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-4 py-2.5 text-sm font-semibold text-[#222222] transition-colors hover:bg-[#EAEAEA] focus-visible:outline-2 focus-visible:outline-[#D80621]"
-          >
-            Manage Categories
-          </Link>
-          <Link
-            href="/admin/menu/products"
-            className="inline-flex items-center justify-center rounded-lg bg-[#D80621] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#B8051C] focus-visible:outline-2 focus-visible:outline-[#D80621]"
-          >
-            Manage Products
-          </Link>
-        </div>
-      </div>
+    <PageContainer className="space-y-6">
+      <PageHeader
+        eyebrow="Administration"
+        title="Menu Management"
+        description="Manage café categories, menu items, pricing, and availability."
+        actions={
+          <div className="flex flex-wrap gap-2.5">
+            <Link href="/admin/menu/categories">
+              <Button type="button" variant="secondary" className="h-10">
+                Manage Categories
+              </Button>
+            </Link>
+            <Link href="/admin/menu/products">
+              <Button type="button" variant="primary" className="h-10">
+                Manage Products
+              </Button>
+            </Link>
+          </div>
+        }
+      />
 
       {isLoading ? (
-        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
-          Loading menu overview...
+        <div
+          aria-busy="true"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          <p className="sr-only">Loading menu overview...</p>
+          {[1, 2, 3, 4, 5, 6].map((item) => (
+            <Skeleton key={item} className="h-24 w-full rounded-2xl" />
+          ))}
         </div>
       ) : error ? (
         <div
           role="alert"
-          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#D80621]/30 bg-white p-6 sm:flex-row sm:items-center"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-lc-danger-border bg-lc-danger-bg p-5 text-lc-danger sm:flex-row sm:items-center"
         >
-          <p className="text-sm font-medium text-[#D80621]">{error}</p>
-          <Button type="button" variant="secondary" onClick={triggerReload}>
+          <p className="text-sm font-medium">{error}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={triggerReload}
+          >
             Retry
           </Button>
         </div>
@@ -90,37 +101,41 @@ export function MenuOverviewPanel() {
               { label: "Total Categories", value: stats.totalCategories },
               { label: "Total Products", value: stats.totalProducts },
               { label: "Available Products", value: stats.availableProducts },
-              { label: "Unavailable Products", value: stats.unavailableProducts },
+              {
+                label: "Unavailable Products",
+                value: stats.unavailableProducts,
+              },
               { label: "Active Products", value: stats.activeProducts },
               { label: "Inactive Products", value: stats.inactiveProducts },
             ].map((card) => (
-              <div
-                key={card.label}
-                className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm"
-              >
-                <p className="text-xs font-medium tracking-wide text-[#6B7280] uppercase">
-                  {card.label}
-                </p>
-                <p className="mt-2 text-3xl font-bold text-[#222222]">
-                  {card.value}
-                </p>
-              </div>
+              <Card key={card.label}>
+                <CardHeader>
+                  <CardDescription className="text-xs font-medium uppercase tracking-wide">
+                    {card.label}
+                  </CardDescription>
+                  <CardTitle className="text-3xl font-bold">
+                    {card.value}
+                  </CardTitle>
+                </CardHeader>
+              </Card>
             ))}
           </div>
 
           {stats.totalCategories === 0 && stats.totalProducts === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-8 text-center">
-              <p className="text-sm font-medium text-[#222222]">
-                Your menu is currently empty.
-              </p>
-              <p className="mt-1 text-sm text-[#6B7280]">
-                Start by creating a category, then add products to publish your
-                menu.
-              </p>
-            </div>
+            <EmptyState
+              title="Your menu is currently empty."
+              description="Start by creating a category, then add products to publish your menu."
+              action={
+                <Link href="/admin/menu/categories">
+                  <Button type="button" variant="primary" className="h-10">
+                    Create First Category
+                  </Button>
+                </Link>
+              }
+            />
           ) : null}
         </>
       ) : null}
-    </section>
+    </PageContainer>
   );
 }
