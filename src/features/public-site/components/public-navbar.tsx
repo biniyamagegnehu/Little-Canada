@@ -53,7 +53,8 @@ function MenuIcon({ open }: { open: boolean }) {
 
 export function PublicNavbar() {
   const pathname = usePathname() ?? "/";
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openAtPath, setOpenAtPath] = useState<string | null>(null);
+  const mobileMenuOpen = openAtPath === pathname;
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   const whatsAppUrl = getWhatsAppChatUrl(PUBLIC_BUSINESS_CONFIG);
@@ -63,7 +64,7 @@ export function PublicNavbar() {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMobileMenuOpen(false);
+        setOpenAtPath(null);
         toggleButtonRef.current?.focus();
       }
     };
@@ -79,7 +80,7 @@ export function PublicNavbar() {
         <Link
           href="/"
           aria-label={`${PUBLIC_BUSINESS_CONFIG.businessName} home`}
-          onClick={() => setMobileMenuOpen(false)}
+          onClick={() => setOpenAtPath(null)}
           className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lc-primary"
         >
           <BrandWordmark subtitle="" />
@@ -131,7 +132,9 @@ export function PublicNavbar() {
             aria-expanded={mobileMenuOpen}
             aria-controls={MOBILE_NAV_ID}
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            onClick={() =>
+              setOpenAtPath((prev) => (prev === pathname ? null : pathname))
+            }
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-lc-border bg-lc-surface text-lc-text transition-colors hover:bg-lc-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
           >
             <MenuIcon open={mobileMenuOpen} />
@@ -154,7 +157,7 @@ export function PublicNavbar() {
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      onClick={() => setMobileMenuOpen(false)}
+                      onClick={() => setOpenAtPath(null)}
                       className={cn(
                         "flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary",
                         active
@@ -176,7 +179,7 @@ export function PublicNavbar() {
                 href={whatsAppUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => setOpenAtPath(null)}
                 className="flex min-h-11 w-full items-center justify-center rounded-lg bg-lc-primary px-4 py-2.5 text-sm font-semibold text-lc-primary-foreground shadow-xs transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
               >
                 Chat on WhatsApp
