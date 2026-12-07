@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatReportCalendarDate,
   formatReportShortDate,
@@ -24,20 +25,15 @@ export function DailyRevenueChart({
 
   if (dailyRevenue.length === 0 || !hasAnyRevenue) {
     return (
-      <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F5F5F5] p-8 text-center">
-        <p className="text-sm font-semibold text-[#222222]">
-          No recorded PAID revenue in this period
-        </p>
-        <p className="mt-1 text-xs text-[#6B7280]">
-          Total recorded revenue is ${totalRevenue}. Daily revenue bars appear
-          once PAID payments are recorded within the selected date range.
-        </p>
-      </div>
+      <EmptyState
+        title="No recorded PAID revenue in this period"
+        description={`Total recorded revenue is $${totalRevenue}. Daily revenue bars appear once PAID payments are recorded within the selected date range.`}
+      />
     );
   }
 
   const chartHeight = 200;
-  const chartWidth = Math.max(560, dailyRevenue.length * 36);
+  const chartWidth = Math.max(480, dailyRevenue.length * 32);
   const padLeft = 56;
   const padRight = 16;
   const padTop = 16;
@@ -53,17 +49,17 @@ export function DailyRevenueChart({
 
   const slotWidth = plotWidth / dailyRevenue.length;
   const barWidth = Math.max(6, Math.min(34, slotWidth * 0.64));
-  const labelStride = Math.max(1, Math.ceil(dailyRevenue.length / 10));
+  const labelStride = Math.max(1, Math.ceil(dailyRevenue.length / 8));
 
   const activePoint =
-    hoveredIndex !== null ? dailyRevenue[hoveredIndex] ?? null : null;
+    hoveredIndex !== null ? (dailyRevenue[hoveredIndex] ?? null) : null;
 
   return (
     <div className="space-y-3">
-      <div className="flex min-h-7 items-center justify-between gap-2 text-xs text-[#6B7280]">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-2 text-xs text-lc-text-secondary">
         <span>Hover or focus a bar to inspect daily PAID revenue.</span>
         {activePoint ? (
-          <span className="rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] px-2.5 py-1 font-medium text-[#222222]">
+          <span className="rounded-lg border border-lc-border bg-lc-surface-muted px-2.5 py-1 font-medium text-lc-text">
             {formatReportCalendarDate(activePoint.date)}: $
             {activePoint.revenue} ({activePoint.paymentCount} payment
             {activePoint.paymentCount === 1 ? "" : "s"})
@@ -71,12 +67,13 @@ export function DailyRevenueChart({
         ) : null}
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="w-full">
         <svg
           role="img"
           aria-label={`Daily recorded PAID revenue chart totaling $${totalRevenue}`}
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-          className="h-56 w-full min-w-[520px]"
+          preserveAspectRatio="xMidYMid meet"
+          className="h-52 w-full sm:h-60"
         >
           {/* Horizontal gridlines & Y-axis labels */}
           {yTicks.map((tick) => (
@@ -86,7 +83,7 @@ export function DailyRevenueChart({
                 y1={tick.y}
                 x2={chartWidth - padRight}
                 y2={tick.y}
-                stroke="#E5E7EB"
+                stroke="var(--lc-border)"
                 strokeWidth="1"
               />
               <text
@@ -94,7 +91,7 @@ export function DailyRevenueChart({
                 y={tick.y + 4}
                 textAnchor="end"
                 fontSize="10"
-                fill="#6B7280"
+                fill="var(--lc-text-secondary)"
               >
                 ${tick.value}
               </text>
@@ -104,8 +101,10 @@ export function DailyRevenueChart({
           {/* Bars & X-axis labels */}
           {dailyRevenue.map((point, index) => {
             const value = Number(point.revenue);
-            const barHeight = maxRevenue > 0 ? (value / maxRevenue) * plotHeight : 0;
-            const x = padLeft + index * slotWidth + (slotWidth - barWidth) / 2;
+            const barHeight =
+              maxRevenue > 0 ? (value / maxRevenue) * plotHeight : 0;
+            const x =
+              padLeft + index * slotWidth + (slotWidth - barWidth) / 2;
             const y = padTop + plotHeight - barHeight;
             const isHovered = hoveredIndex === index;
             const showLabel =
@@ -122,9 +121,9 @@ export function DailyRevenueChart({
                   fill={
                     barHeight > 0
                       ? isHovered
-                        ? "#A60419"
-                        : "#D80621"
-                      : "#D1D5DB"
+                        ? "var(--lc-primary-hover)"
+                        : "var(--lc-primary)"
+                      : "var(--lc-border)"
                   }
                   tabIndex={0}
                   aria-label={`${point.date}: $${point.revenue} from ${point.paymentCount} payment(s)`}
@@ -132,7 +131,7 @@ export function DailyRevenueChart({
                   onMouseLeave={() => setHoveredIndex(null)}
                   onFocus={() => setHoveredIndex(index)}
                   onBlur={() => setHoveredIndex(null)}
-                  className="cursor-pointer outline-none"
+                  className="cursor-pointer outline-none focus-visible:opacity-90"
                 >
                   <title>
                     {`${formatReportCalendarDate(point.date)}: $${point.revenue} (${point.paymentCount} payment${point.paymentCount === 1 ? "" : "s"})`}
@@ -145,7 +144,7 @@ export function DailyRevenueChart({
                     y={chartHeight - 10}
                     textAnchor="middle"
                     fontSize="10"
-                    fill="#6B7280"
+                    fill="var(--lc-text-secondary)"
                   >
                     {formatReportShortDate(point.date)}
                   </text>
