@@ -243,9 +243,9 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
             <div className="flex items-center gap-3">
               <BrandWordmark subtitle="Kitchen" />
-              <Badge variant="primary" className="hidden sm:inline-flex">
-                KITCHEN
-              </Badge>
+              <span className="hidden sm:inline-flex">
+                <Badge variant="primary">KITCHEN</Badge>
+              </span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -260,7 +260,7 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
                 disabled={isLoggingOut}
                 isLoading={isLoggingOut}
                 onClick={handleLogout}
-                className="h-9"
+                className="h-9 shrink-0 whitespace-nowrap px-2.5 sm:px-3"
               >
                 {isLoggingOut ? "..." : "Sign out"}
               </Button>
@@ -425,10 +425,12 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
       {/* Mobile Compact Header (< 768px) */}
       <header className="sticky top-0 z-30 border-b border-lc-border bg-lc-surface/95 backdrop-blur md:hidden">
         <div aria-hidden="true" className="h-1 w-full bg-lc-primary" />
-        <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
           <BrandWordmark subtitle="" />
-          <div className="flex items-center gap-2">
-            <Badge variant="primary">{user.role}</Badge>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <span className="hidden sm:inline-flex">
+              <Badge variant="primary">{user.role}</Badge>
+            </span>
             <ThemeToggle variant="cycle" />
             {user.role === "STAFF" ? (
               <Button
@@ -438,7 +440,7 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
                 disabled={isLoggingOut}
                 isLoading={isLoggingOut}
                 onClick={handleLogout}
-                className="h-9"
+                className="h-9 shrink-0 whitespace-nowrap px-2.5"
               >
                 {isLoggingOut ? "..." : "Sign out"}
               </Button>

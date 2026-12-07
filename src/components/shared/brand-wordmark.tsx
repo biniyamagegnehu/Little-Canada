@@ -12,9 +12,9 @@ export function BrandWordmark({
       <div className="inline-flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="inline-block h-3 w-3 rounded-xs bg-lc-primary"
+          className="inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-lc-primary sm:h-3 sm:w-3"
         />
-        <span className="text-2xl font-bold tracking-tight text-lc-primary">
+        <span className="text-lg font-bold tracking-tight whitespace-nowrap text-lc-primary sm:text-2xl">
           {APP_NAME}
         </span>
       </div>
