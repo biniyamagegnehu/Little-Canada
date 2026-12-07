@@ -20,6 +20,8 @@ export interface HeroMediaConfig {
 export interface PublicBusinessConfig {
   readonly businessName: string;
   readonly tagline: string;
+  /** TBD: Set canonical production domain (e.g. "https://littlecanada.com") once confirmed. */
+  readonly siteUrl: string;
   /** TBD: Replace with client-approved short business description. */
   readonly shortDescription: string;
   readonly address: {
@@ -48,6 +50,7 @@ export interface PublicBusinessConfig {
 export const PUBLIC_BUSINESS_CONFIG: PublicBusinessConfig = {
   businessName: APP_NAME,
   tagline: "Burger • Pizza • Café",
+  siteUrl: "",
   shortDescription: "",
   address: {
     street: "",
@@ -135,4 +138,20 @@ export function getConfiguredSocialLinks(
     }
   }
   return entries;
+}
+
+/**
+ * Returns the configured production site URL only when a real domain is set
+ * in `PUBLIC_BUSINESS_CONFIG.siteUrl` (never fabricates a domain).
+ */
+export function getPublicSiteUrl(
+  config: PublicBusinessConfig = PUBLIC_BUSINESS_CONFIG,
+): URL | null {
+  const raw = config.siteUrl.trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
 }
