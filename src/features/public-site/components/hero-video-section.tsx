@@ -73,9 +73,8 @@ function HeroBackgroundPlayer({
             setTimeout(() => setFrameReady(true), 450);
           }}
           onError={onPlaybackError}
-          className={`pointer-events-none absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2 border-0 transition-opacity duration-500 ${
-            frameReady ? "opacity-100" : "opacity-0"
-          }`}
+          className={`pointer-events-none absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2 border-0 transition-opacity duration-500 ${frameReady ? "opacity-100" : "opacity-0"
+            }`}
         />
       </div>
     );
@@ -106,29 +105,25 @@ export function HeroVideoSection({
   hasPosterAsset = false,
 }: HeroVideoSectionProps) {
   const { businessName, heroMedia } = PUBLIC_BUSINESS_CONFIG;
-  const [preferStaticFallback, setPreferStaticFallback] = useState(true);
+  const [preferStaticFallback, setPreferStaticFallback] = useState(false);
   const [playerErrored, setPlayerErrored] = useState(false);
 
   useEffect(() => {
     const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    const mobileQuery = window.matchMedia?.("(max-width: 767px)");
     const connection = (
       navigator as Navigator & { connection?: NetworkInformationLike }
     ).connection;
 
     const evaluatePlaybackConditions = () => {
       const reducedMotion = Boolean(motionQuery?.matches);
-      const isMobileViewport = Boolean(mobileQuery?.matches);
       const saveData = Boolean(connection?.saveData);
-      setPreferStaticFallback(reducedMotion || isMobileViewport || saveData);
+      setPreferStaticFallback(reducedMotion || saveData);
     };
 
     evaluatePlaybackConditions();
     motionQuery?.addEventListener("change", evaluatePlaybackConditions);
-    mobileQuery?.addEventListener("change", evaluatePlaybackConditions);
     return () => {
       motionQuery?.removeEventListener("change", evaluatePlaybackConditions);
-      mobileQuery?.removeEventListener("change", evaluatePlaybackConditions);
     };
   }, []);
 
@@ -200,7 +195,7 @@ export function HeroVideoSection({
         </p>
 
         <h1 className="mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-7xl">
-          Good Food. Great Moments.
+          Little Canada Burger and Pizza
         </h1>
 
         <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg lg:text-xl">
@@ -208,16 +203,16 @@ export function HeroVideoSection({
           company.
         </p>
 
-        <div className="mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row sm:gap-4">
+        <div className="mt-7 flex flex-row flex-wrap items-center justify-center gap-2.5 sm:mt-9 sm:gap-4">
           <Link
             href="/menu"
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-lc-primary px-7 py-3 text-sm font-semibold tracking-wide text-white shadow-sm transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-white/40 bg-white/10 px-4 py-2 text-xs font-semibold tracking-wide text-white backdrop-blur-xs transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-12 sm:px-7 sm:py-3 sm:text-sm"
           >
             Explore Our Menu
           </Link>
           <Link
             href="/about"
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-white/40 bg-white/10 px-7 py-3 text-sm font-semibold tracking-wide text-white backdrop-blur-xs transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-lc-primary px-4 py-2 text-xs font-semibold tracking-wide text-white shadow-sm transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-12 sm:px-7 sm:py-3 sm:text-sm"
           >
             Our Story
           </Link>
