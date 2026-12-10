@@ -7,7 +7,10 @@ import { ContactHoursSection } from "@/features/public-site/components/contact-h
 import { FeaturedMenuSection } from "@/features/public-site/components/featured-menu-section";
 import { GalleryPreviewSection } from "@/features/public-site/components/gallery-preview-section";
 import { HeroVideoSection } from "@/features/public-site/components/hero-video-section";
-import { WelcomeSection } from "@/features/public-site/components/welcome-section";
+import {
+  WELCOME_IMAGE_PATHS,
+  WelcomeSection,
+} from "@/features/public-site/components/welcome-section";
 import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
 import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
@@ -54,6 +57,11 @@ export default function PublicHomePage() {
   const hasVideoAsset =
     provider === "mp4" ? publicAssetExists(videoSrc) : false;
   const hasPosterAsset = publicAssetExists(posterSrc);
+  const imageAvailability = {
+    exterior: publicAssetExists(WELCOME_IMAGE_PATHS.exterior),
+    seating: publicAssetExists(WELCOME_IMAGE_PATHS.seating),
+    interior: publicAssetExists(WELCOME_IMAGE_PATHS.interior),
+  };
 
   return (
     <>
@@ -61,7 +69,7 @@ export default function PublicHomePage() {
         hasVideoAsset={hasVideoAsset}
         hasPosterAsset={hasPosterAsset}
       />
-      <WelcomeSection />
+      <WelcomeSection imageAvailability={imageAvailability} />
       <Suspense fallback={<FeaturedMenuFallback />}>
         <FeaturedMenuSection />
       </Suspense>
