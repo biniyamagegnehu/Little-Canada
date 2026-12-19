@@ -62,6 +62,7 @@ export function FeaturedMenuCarousel({ items }: FeaturedMenuCarouselProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(items.length > 1);
+  const [isPaused, setIsPaused] = useState(false);
 
   const updateScrollControls = useCallback(() => {
     const track = trackRef.current;
@@ -103,6 +104,36 @@ export function FeaturedMenuCarousel({ items }: FeaturedMenuCarouselProps) {
       behavior: prefersReducedMotion ? "auto" : "smooth",
     });
   };
+
+  // Gentle auto-scroll that respects reduced motion, hover, focus, touch, and tab visibility
+  useEffect(() => {
+    if (isPaused || items.length <= 1) return;
+
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (motionQuery?.matches) return;
+
+    const intervalId = window.setInterval(() => {
+      const track = trackRef.current;
+      if (!track || document.visibilityState === "hidden") return;
+
+      const maxScrollLeft = track.scrollWidth - track.clientWidth;
+      if (maxScrollLeft <= 4) return;
+
+      if (maxScrollLeft - track.scrollLeft <= 4) {
+        track.scrollTo({ left: 0, behavior: "smooth" });
+        return;
+      }
+
+      const firstCard = track.querySelector<HTMLElement>("[data-featured-card]");
+      const step = firstCard
+        ? firstCard.offsetWidth + 24
+        : Math.round(track.clientWidth * 0.8);
+
+      track.scrollBy({ left: step, behavior: "smooth" });
+    }, 3500);
+
+    return () => window.clearInterval(intervalId);
+  }, [isPaused, items.length]);
 
   return (
     <div className="space-y-10 sm:space-y-12">
@@ -175,6 +206,12 @@ export function FeaturedMenuCarousel({ items }: FeaturedMenuCarouselProps) {
           role="region"
           aria-label="Featured menu items"
           tabIndex={0}
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onFocusCapture={() => setIsPaused(true)}
+          onBlurCapture={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
           className="flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary sm:gap-6 sm:px-6 lg:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden motion-reduce:scroll-auto"
         >
           {items.map((item) => (
