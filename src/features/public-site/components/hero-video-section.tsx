@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PUBLIC_BUSINESS_CONFIG,
   type HeroMediaConfig,
@@ -33,7 +33,18 @@ function buildYouTubeEmbedUrl(videoId: string): string {
     rel: "0",
     modestbranding: "1",
   });
+
   return `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+}
+
+function sendYouTubeCommand(
+  iframe: HTMLIFrameElement | null,
+  func: "mute" | "playVideo",
+) {
+  iframe?.contentWindow?.postMessage(
+    JSON.stringify({ event: "command", func, args: [] }),
+    "https://www.youtube.com",
+  );
 }
 
 interface HeroBackgroundPlayerProps {
@@ -52,6 +63,39 @@ function HeroBackgroundPlayer({
   onPlaybackError,
 }: HeroBackgroundPlayerProps) {
   const [frameReady, setFrameReady] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const revealAndPlay = () => {
+    sendYouTubeCommand(iframeRef.current, "mute");
+    sendYouTubeCommand(iframeRef.current, "playVideo");
+    if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = setTimeout(() => {
+      setFrameReady(true);
+    }, 350);
+  };
+
+  useEffect(() => {
+    if (heroMedia.provider !== "youtube") return;
+
+    // Fallback in case the iframe finished loading before React attached `onLoad`
+    const fallbackTimer = setTimeout(() => {
+      sendYouTubeCommand(iframeRef.current, "mute");
+      sendYouTubeCommand(iframeRef.current, "playVideo");
+      setFrameReady(true);
+    }, 1200);
+
+    const retryPlayTimer = setTimeout(() => {
+      sendYouTubeCommand(iframeRef.current, "mute");
+      sendYouTubeCommand(iframeRef.current, "playVideo");
+    }, 2200);
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      clearTimeout(retryPlayTimer);
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+    };
+  }, [heroMedia.provider, heroMedia.youtubeVideoId]);
 
   if (heroMedia.provider === "youtube") {
     const videoId = heroMedia.youtubeVideoId.trim();
@@ -63,18 +107,18 @@ function HeroBackgroundPlayer({
         className="pointer-events-none absolute inset-0 -z-20 overflow-hidden"
       >
         <iframe
+          ref={iframeRef}
           src={buildYouTubeEmbedUrl(videoId)}
           title={`${PUBLIC_BUSINESS_CONFIG.businessName} background video`}
           tabIndex={-1}
           aria-hidden="true"
-          allow="autoplay; encrypted-media; picture-in-picture"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
-          onLoad={() => {
-            setTimeout(() => setFrameReady(true), 450);
-          }}
+          onLoad={revealAndPlay}
           onError={onPlaybackError}
-          className={`pointer-events-none absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78vh] min-w-full -translate-x-1/2 -translate-y-1/2 border-0 transition-opacity duration-500 ${frameReady ? "opacity-100" : "opacity-0"
-            }`}
+          className={`pointer-events-none absolute top-1/2 left-1/2 h-[56.25vw] min-h-full w-[177.78svh] min-w-full -translate-x-1/2 -translate-y-1/2 border-0 transition-opacity duration-500 ${
+            frameReady ? "opacity-100" : "opacity-0"
+          }`}
         />
       </div>
     );
@@ -139,6 +183,7 @@ export function HeroVideoSection({
 
   return (
     <section
+      id="home-hero"
       aria-label={`${businessName} hero`}
       className="relative isolate flex min-h-[100svh] w-full flex-col items-center justify-center overflow-hidden bg-slate-950 pt-16 text-white"
     >
@@ -169,7 +214,7 @@ export function HeroVideoSection({
         />
       ) : null}
 
-      {/* Background video player (desktop, motion-allowed, non-saveData) */}
+      {/* Background video player (motion-allowed, non-saveData) */}
       {shouldRenderPlayer ? (
         <HeroBackgroundPlayer
           heroMedia={heroMedia}
