@@ -2,8 +2,21 @@ import { APP_NAME } from "@/lib/constants/app";
 
 export interface OpeningHourEntry {
   readonly dayLabel: string;
+  /** e.g. "10:00 AM – 10:00 PM" or "Closed". Leave empty when unconfirmed. */
   readonly hours: string;
+  /** Set `true` for days the café is closed. */
+  readonly isClosed?: boolean;
 }
+
+export const DAYS_OF_WEEK = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
 
 export interface SocialLinksConfig {
   readonly instagram: string;
@@ -37,12 +50,20 @@ export interface PublicBusinessConfig {
     readonly city: string;
     readonly postalCode: string;
     readonly country: string;
+    /** Direct Google Maps / directions link opened by "Get Directions". */
     readonly mapsUrl: string;
+    /** Valid Google Maps iframe embed URL (do not pass a short link directly). */
+    readonly mapsEmbedUrl: string;
+    /** Optional decimal coordinates used as fallback for map embed and directions. */
+    readonly latitude: number | null;
+    readonly longitude: number | null;
   };
   readonly phone: {
     readonly display: string;
     readonly e164: string;
   };
+  /** Optional public inquiry email address. */
+  readonly email: string;
   readonly whatsapp: {
     /** Digits only in international format (no '+' or spaces), e.g. "14165550199". */
     readonly numberDigits: string;
@@ -61,25 +82,38 @@ export const PUBLIC_BUSINESS_CONFIG: PublicBusinessConfig = {
   siteUrl: "",
   shortDescription: "",
   address: {
-    street: "",
-    city: "",
-    postalCode: "",
+    street: "Unity University",
+    city: "Addis Ababa",
+    postalCode: "1000",
     country: "",
-    mapsUrl: "",
+    mapsUrl: "https://maps.app.goo.gl/59ZJbXs3Z1sMoLa27",
+    mapsEmbedUrl:
+      "https://maps.google.com/maps?q=9.000594,38.8060824&z=17&output=embed",
+    latitude: 9.000594,
+    longitude: 38.8060824,
   },
   phone: {
-    display: "",
-    e164: "",
+    display: "0988984865",
+    e164: "0988984865",
   },
+  email: "",
   whatsapp: {
     numberDigits: "",
     defaultMessage: "Hello Little Canada, I would like to inquire about your menu.",
   },
-  openingHours: [],
+  openingHours: [
+    { dayLabel: "Wednesday", hours: "7 AM–8 PM" },
+    { dayLabel: "Thursday", hours: "7 AM–8 PM" },
+    { dayLabel: "Friday", hours: "7 AM–8 PM" },
+    { dayLabel: "Saturday", hours: "7 AM–8 PM" },
+    { dayLabel: "Sunday", hours: "8 AM–5 PM" },
+    { dayLabel: "Monday", hours: "7 AM–8 PM" },
+    { dayLabel: "Tuesday", hours: "7 AM–8 PM" },
+  ],
   social: {
     instagram: "",
     facebook: "",
-    tiktok: "",
+    tiktok: "https://www.tiktok.com/@little.canada16",
   },
   heroMedia: {
     provider: "youtube",
@@ -165,4 +199,83 @@ export function getPublicSiteUrl(
   } catch {
     return null;
   }
+}
+
+/**
+ * Returns a single formatted address string, or `""` if no address fields are set.
+ */
+export function getFormattedAddress(
+  config: PublicBusinessConfig = PUBLIC_BUSINESS_CONFIG,
+): string {
+  const street = config.address.street.trim();
+  const city = config.address.city.trim();
+  const postalCode = config.address.postalCode.trim();
+  const country = config.address.country.trim();
+  const cityPostal = [city, postalCode].filter(Boolean).join(" ");
+  return [street, cityPostal, country].filter(Boolean).join(", ");
+}
+
+/**
+ * Returns a `mailto:` href only when a real email address is configured.
+ */
+export function getEmailHref(
+  config: PublicBusinessConfig = PUBLIC_BUSINESS_CONFIG,
+): string | null {
+  const email = config.email.trim();
+  return email.includes("@") ? `mailto:${email}` : null;
+}
+
+/**
+ * Returns true when valid finite latitude and longitude coordinates are configured.
+ */
+export function hasValidCoordinates(
+  config: PublicBusinessConfig = PUBLIC_BUSINESS_CONFIG,
+): boolean {
+  const { latitude, longitude } = config.address;
+  return (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
+}
+
+/**
+ * Returns a directions URL from `address.mapsUrl`, or falls back to a
+ * coordinates-based Google Maps search link when valid coordinates are set.
+ */
+export function getDirectionsUrl(
+  config: PublicBusinessConfig = PUBLIC_BUSINESS_CONFIG,
+): string | null {
+  const explicitUrl = config.address.mapsUrl.trim();
+  if (explicitUrl.length > 0) {
+    return explicitUrl;
+  }
+  if (hasValidCoordinates(config)) {
+    return `https://www.google.com/maps/search/?api=1&query=${config.address.latitude},${config.address.longitude}`;
+  }
+  return null;
+}
+
+/**
+ * Returns the configured Google Maps embed URL, or constructs one from valid
+ * coordinates when no explicit embed URL is provided.
+ */
+export function getMapEmbedUrl(
+  config: PublicBusinessConfig = PUBLIC_BUSINESS_CONFIG,
+): string | null {
+  const explicitEmbed = config.address.mapsEmbedUrl.trim();
+  if (explicitEmbed.length > 0) {
+    return explicitEmbed;
+  }
+  if (!hasValidCoordinates(config)) {
+    return null;
+  }
+  const lat = config.address.latitude as number;
+  const lng = config.address.longitude as number;
+  return `https://maps.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}&z=17&output=embed`;
 }
