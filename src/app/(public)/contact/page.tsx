@@ -1,194 +1,258 @@
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/ui/empty-state";
+import Image from "next/image";
+import Link from "next/link";
+import { GoogleMapEmbed } from "@/features/public-site/components/google-map-embed";
 import {
-  getConfiguredSocialLinks,
+  getDirectionsUrl,
+  getFormattedAddress,
+  getMapEmbedUrl,
   getPhoneHref,
-  getWhatsAppChatUrl,
   PUBLIC_BUSINESS_CONFIG,
 } from "@/lib/config/public-business";
 import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
 export const metadata: Metadata = buildPublicPageMetadata({
   title: "Contact",
-  description: `Location, opening hours, phone, WhatsApp, and social links for ${PUBLIC_BUSINESS_CONFIG.businessName}.`,
+  description: `Find ${PUBLIC_BUSINESS_CONFIG.businessName} — location, opening hours, phone, and TikTok.`,
   path: "/contact",
 });
 
+const CONTACT_PROMO_IMAGE = "/images/gallery/little-canada-courtyard.webp";
+
+function getTikTokHandle(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/tiktok\.com\/@([^/?#]+)/i);
+  return match?.[1] ? `@${match[1]}` : trimmed;
+}
+
 export default function PublicContactPage() {
-  const { businessName, address, phone, openingHours } = PUBLIC_BUSINESS_CONFIG;
-
-  const formattedAddress = [
-    address.street.trim(),
-    address.city.trim(),
-    address.postalCode.trim(),
-    address.country.trim(),
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-  const mapsUrl = address.mapsUrl.trim();
+  const { businessName, phone, social, openingHours } = PUBLIC_BUSINESS_CONFIG;
+  const formattedAddress = getFormattedAddress(PUBLIC_BUSINESS_CONFIG);
+  const directionsUrl = getDirectionsUrl(PUBLIC_BUSINESS_CONFIG);
+  const mapEmbedUrl = getMapEmbedUrl(PUBLIC_BUSINESS_CONFIG);
   const phoneHref = getPhoneHref(PUBLIC_BUSINESS_CONFIG);
   const phoneDisplay = phone.display.trim();
-  const whatsAppUrl = getWhatsAppChatUrl(PUBLIC_BUSINESS_CONFIG);
-  const socialLinks = getConfiguredSocialLinks(PUBLIC_BUSINESS_CONFIG);
-
-  const hasAddress = formattedAddress.length > 0;
-  const hasPhone = Boolean(phoneHref && phoneDisplay);
-  const hasWhatsApp = Boolean(whatsAppUrl);
-  const hasHours = openingHours.length > 0;
-  const hasSocial = socialLinks.length > 0;
-  const hasAnyInfo =
-    hasAddress || hasPhone || hasWhatsApp || hasHours || hasSocial || Boolean(mapsUrl);
+  const tiktokUrl = social.tiktok.trim();
+  const tiktokHandle = getTikTokHandle(tiktokUrl);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-      <header className="mb-10 max-w-2xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lc-primary">
-          Get in Touch
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight text-lc-text sm:text-4xl">
-          Contact &amp; Location
-        </h1>
-        <p className="text-base leading-relaxed text-lc-text-secondary">
-          Find {businessName} opening hours, location details, and direct ways
-          to reach our team.
-        </p>
-      </header>
-
-      {!hasAnyInfo ? (
-        <EmptyState
-          title="Contact details coming soon"
-          description="Official address, phone number, WhatsApp contact, opening hours, and social links will appear here once confirmed."
-        />
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {hasAddress || mapsUrl ? (
-            <section
-              aria-labelledby="contact-address-heading"
-              className="rounded-2xl border border-lc-border bg-lc-surface p-6"
-            >
-              <h2
-                id="contact-address-heading"
-                className="text-xs font-semibold uppercase tracking-wider text-lc-text-secondary"
-              >
-                Address &amp; Map
-              </h2>
-              {hasAddress ? (
-                <p className="mt-3 text-base leading-relaxed text-lc-text">
-                  {formattedAddress}
-                </p>
-              ) : null}
-              {mapsUrl ? (
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-lc-border bg-lc-bg px-4 py-2 text-sm font-semibold text-lc-primary transition-colors hover:bg-lc-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
-                >
-                  Open in Google Maps
-                </a>
-              ) : null}
-            </section>
+    <div className="bg-lc-bg text-lc-text">
+      {/* 1. Top Section: Full-Width Interactive Google Map */}
+      <section aria-label={`${businessName} location map`} className="w-full">
+        <div className="relative h-[300px] w-full overflow-hidden bg-lc-surface-muted sm:h-[380px] lg:h-[460px]">
+          {mapEmbedUrl ? (
+            <GoogleMapEmbed
+              src={mapEmbedUrl}
+              title={`${businessName} Burger and Pizza location on Google Maps`}
+            />
           ) : null}
+        </div>
+      </section>
 
-          {hasPhone || hasWhatsApp ? (
-            <section
-              aria-labelledby="contact-direct-heading"
-              className="rounded-2xl border border-lc-border bg-lc-surface p-6"
-            >
-              <h2
-                id="contact-direct-heading"
-                className="text-xs font-semibold uppercase tracking-wider text-lc-text-secondary"
-              >
-                Direct Contact
+      {/* 2. Overlapping Business Information Panel */}
+      <section
+        aria-label="Business information"
+        className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 md:-mt-16 lg:-mt-20 lg:px-8"
+      >
+        <div className="mt-4 overflow-hidden rounded-2xl border border-lc-border bg-lc-surface shadow-md md:mt-0 lg:rounded-3xl">
+          <div className="grid grid-cols-1 divide-y divide-lc-border md:grid-cols-3 md:divide-x md:divide-y-0">
+            {/* Column 1: Opening Hours */}
+            <div className="p-6 sm:p-8">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-lc-primary">
+                Opening Hours
               </h2>
-              <div className="mt-4 space-y-4">
-                {hasPhone && phoneHref ? (
+              {openingHours.length > 0 ? (
+                <dl className="mt-4 space-y-2 text-sm">
+                  {openingHours.map((entry) => {
+                    const closed =
+                      Boolean(entry.isClosed) ||
+                      entry.hours.trim().toLowerCase() === "closed";
+                    return (
+                      <div
+                        key={entry.dayLabel}
+                        className="flex items-baseline justify-between gap-3"
+                      >
+                        <dt className="font-medium text-lc-text">
+                          {entry.dayLabel}
+                        </dt>
+                        <dd
+                          className={
+                            closed
+                              ? "shrink-0 font-medium text-lc-danger"
+                              : "shrink-0 text-lc-text-secondary"
+                          }
+                        >
+                          {closed ? "Closed" : entry.hours}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              ) : (
+                <p className="mt-4 text-sm text-lc-text-secondary">
+                  To be announced
+                </p>
+              )}
+            </div>
+
+            {/* Column 2: Get in Touch */}
+            <div className="space-y-4 p-6 sm:p-8">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-lc-primary">
+                Get in Touch
+              </h2>
+
+              <div className="space-y-3 text-sm">
+                {formattedAddress ? (
                   <div>
-                    <p className="text-xs font-medium text-lc-text-secondary">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lc-text-secondary">
+                      Address
+                    </p>
+                    <p className="mt-1 leading-relaxed text-lc-text">
+                      {formattedAddress}
+                    </p>
+                  </div>
+                ) : null}
+
+                {phoneHref && phoneDisplay ? (
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lc-text-secondary">
                       Phone
                     </p>
                     <a
                       href={phoneHref}
-                      className="mt-1 inline-flex min-h-10 items-center text-base font-semibold text-lc-text transition-colors hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+                      className="mt-0.5 inline-flex min-h-9 items-center font-medium text-lc-text transition-colors hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
                     >
                       {phoneDisplay}
                     </a>
                   </div>
                 ) : null}
 
-                {hasWhatsApp && whatsAppUrl ? (
+                {tiktokUrl && tiktokHandle ? (
                   <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lc-text-secondary">
+                      TikTok
+                    </p>
                     <a
-                      href={whatsAppUrl}
+                      href={tiktokUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center justify-center rounded-lg bg-lc-primary px-5 py-2.5 text-sm font-semibold text-lc-primary-foreground shadow-xs transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+                      className="mt-0.5 inline-flex min-h-9 items-center break-all font-medium text-lc-text transition-colors hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
                     >
-                      Chat on WhatsApp
+                      {tiktokHandle}
+                    </a>
+                  </div>
+                ) : null}
+
+                {directionsUrl ? (
+                  <div className="pt-1">
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-lc-primary transition-colors hover:text-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+                    >
+                      Get Directions
+                      <span aria-hidden="true">&rarr;</span>
                     </a>
                   </div>
                 ) : null}
               </div>
-            </section>
-          ) : null}
+            </div>
 
-          {hasHours ? (
-            <section
-              aria-labelledby="contact-hours-heading"
-              className="rounded-2xl border border-lc-border bg-lc-surface p-6"
-            >
-              <h2
-                id="contact-hours-heading"
-                className="text-xs font-semibold uppercase tracking-wider text-lc-text-secondary"
-              >
-                Opening Hours
-              </h2>
-              <dl className="mt-3 space-y-2.5 text-sm">
-                {openingHours.map((entry) => (
-                  <div
-                    key={entry.dayLabel}
-                    className="flex items-center justify-between gap-4 border-b border-lc-border/60 pb-2 last:border-b-0 last:pb-0"
+            {/* Column 3: Follow Us */}
+            <div className="flex flex-col justify-between gap-5 p-6 sm:p-8">
+              <div className="space-y-3">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-lc-primary">
+                  Follow Us
+                </h2>
+                <p className="text-sm leading-relaxed text-lc-text-secondary">
+                  Follow {businessName} for updates, dishes, and moments from
+                  our café.
+                </p>
+                {tiktokHandle ? (
+                  <p className="text-sm font-semibold text-lc-text">
+                    {tiktokHandle}
+                  </p>
+                ) : null}
+              </div>
+
+              {tiktokUrl ? (
+                <div>
+                  <a
+                    href={tiktokUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-lc-primary px-6 py-2.5 text-sm font-semibold text-lc-primary-foreground shadow-xs transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary sm:w-auto"
                   >
-                    <dt className="font-medium text-lc-text">
-                      {entry.dayLabel}
-                    </dt>
-                    <dd className="text-lc-text-secondary">{entry.hours}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ) : null}
-
-          {hasSocial ? (
-            <section
-              aria-labelledby="contact-social-heading"
-              className="rounded-2xl border border-lc-border bg-lc-surface p-6"
-            >
-              <h2
-                id="contact-social-heading"
-                className="text-xs font-semibold uppercase tracking-wider text-lc-text-secondary"
-              >
-                Social Media
-              </h2>
-              <ul className="mt-3 space-y-2 text-sm">
-                {socialLinks.map((social) => (
-                  <li key={social.key}>
-                    <a
-                      href={social.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-9 items-center font-medium text-lc-text transition-colors hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
-                    >
-                      {social.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+                    Follow on TikTok
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          </div>
         </div>
-      )}
+      </section>
+
+      {/* 3. Lower Promotional Section (replaces the reference's message form) */}
+      <section
+        aria-labelledby="contact-promo-heading"
+        className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8"
+      >
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
+          {/* LEFT: A Taste of Little Canada */}
+          <div className="space-y-6 lg:col-span-6">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-lc-primary">
+                A Little About Us
+              </p>
+              <h1
+                id="contact-promo-heading"
+                className="font-serif text-3xl font-semibold tracking-tight text-lc-text sm:text-4xl lg:text-5xl"
+              >
+                A Taste Worth Coming Back For.
+              </h1>
+            </div>
+
+            <div aria-hidden="true" className="h-0.5 w-12 bg-lc-primary" />
+
+            <p className="max-w-xl text-base leading-relaxed text-lc-text-secondary sm:text-lg">
+              Discover {businessName}, explore our menu, and find something
+              delicious to enjoy. Whether you&apos;re stopping by for a meal or
+              spending time with friends, we&apos;d love to welcome you.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/menu"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-lc-primary px-7 py-2.5 text-sm font-semibold text-lc-primary-foreground shadow-xs transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+              >
+                Explore Our Menu
+              </Link>
+              <Link
+                href="/#visit-us"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-lc-border bg-lc-surface px-7 py-2.5 text-sm font-semibold text-lc-text transition-colors hover:border-lc-primary hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+              >
+                Visit Us
+              </Link>
+            </div>
+          </div>
+
+          {/* RIGHT: Café Photograph */}
+          <div className="lg:col-span-6">
+            <figure className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-lc-border bg-lc-surface-muted sm:aspect-[5/4] lg:rounded-3xl">
+              <Image
+                src={CONTACT_PROMO_IMAGE}
+                alt="Little Canada Burger and Pizza storefront and outdoor café courtyard"
+                fill
+                loading="lazy"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover object-[center_42%]"
+              />
+            </figure>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
