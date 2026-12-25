@@ -4,6 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
+import {
+  MobileBottomNav,
+  type MobileBottomNavItem,
+} from "@/components/shared/mobile-bottom-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -112,6 +116,43 @@ function NavItemIcon({ href, className = "h-4 w-4 shrink-0" }: { href: string; c
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
       <circle cx="10" cy="7" r="3" />
       <path strokeLinecap="round" d="M4.5 16.5a5.5 5.5 0 0 1 11 0" />
+    </svg>
+  );
+}
+
+function KitchenFilterIcon({
+  filter,
+  className = "h-4 w-4 shrink-0",
+}: {
+  filter: KitchenStatusFilter;
+  className?: string;
+}) {
+  if (filter === "PREPARING") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 13.5h12M5.5 13.5a4.5 4.5 0 0 1 9 0M10 7.5V6" />
+      </svg>
+    );
+  }
+  if (filter === "READY") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+        <circle cx="10" cy="10" r="6.75" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="m7 10.25 2 2 4-4.5" />
+      </svg>
+    );
+  }
+  if (filter === "SERVED") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+        <circle cx="10" cy="10" r="6.5" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 6.5V10l2.5 1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+      <path strokeLinecap="round" d="M4 6h12M4 10h12M4 14h8" />
     </svg>
   );
 }
@@ -271,36 +312,24 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
         </main>
 
         {/* Mobile Bottom Quick-Filter Bar for Kitchen */}
-        <nav
-          aria-label="Kitchen quick filters"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-lc-border bg-lc-surface/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
-        >
-          <div className="grid grid-cols-4 gap-1">
-            {KITCHEN_QUICK_FILTERS.map((item) => {
-              const isSelected =
-                activeKitchenFilter === item.filter ||
-                (item.filter === "SERVED" &&
-                  (activeKitchenFilter === "CANCELLED" ||
-                    activeKitchenFilter === "ALL"));
-              return (
-                <button
-                  key={item.filter}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => selectKitchenFilter(item.filter)}
-                  className={cn(
-                    "flex min-h-11 flex-col items-center justify-center rounded-xl px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary",
-                    isSelected
-                      ? "bg-lc-primary text-lc-primary-foreground shadow-xs"
-                      : "text-lc-text-secondary hover:bg-lc-surface-muted hover:text-lc-text",
-                  )}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <MobileBottomNav
+          ariaLabel="Kitchen quick filters"
+          activeVariant="solid"
+          items={KITCHEN_QUICK_FILTERS.map((item) => {
+            const isSelected =
+              activeKitchenFilter === item.filter ||
+              (item.filter === "SERVED" &&
+                (activeKitchenFilter === "CANCELLED" ||
+                  activeKitchenFilter === "ALL"));
+            return {
+              key: item.filter,
+              label: item.label,
+              active: isSelected,
+              onClick: () => selectKitchenFilter(item.filter),
+              icon: <KitchenFilterIcon filter={item.filter} />,
+            };
+          })}
+        />
       </div>
     );
   }
@@ -514,55 +543,33 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
       </div>
 
       {/* Mobile Fixed Bottom Navigation Bar (< 768px) */}
-      <nav
-        aria-label="Mobile bottom navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-lc-border bg-lc-surface/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
-      >
-        <div
-          className={cn(
-            "grid gap-1",
-            user.role === "ADMIN" ? "grid-cols-5" : "grid-cols-3",
-          )}
-        >
-          {mobileBottomItems.map((item) => {
-            const active = isNavItemActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary",
-                  active
-                    ? "bg-lc-primary-soft text-lc-primary"
-                    : "text-lc-text-secondary hover:bg-lc-surface-muted hover:text-lc-text",
-                )}
-              >
-                <NavItemIcon href={item.href} className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
-
-          {user.role === "ADMIN" ? (
-            <button
-              type="button"
-              aria-expanded={moreOpen}
-              aria-controls="admin-more-sheet"
-              onClick={() => setMoreOpen(true)}
-              className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary",
-                isMoreActive || moreOpen
-                  ? "bg-lc-primary-soft text-lc-primary"
-                  : "text-lc-text-secondary hover:bg-lc-surface-muted hover:text-lc-text",
-              )}
-            >
-              <MoreIcon className="h-4 w-4 shrink-0" />
-              <span>More</span>
-            </button>
-          ) : null}
-        </div>
-      </nav>
+      <MobileBottomNav
+        ariaLabel="Mobile bottom navigation"
+        items={[
+          ...mobileBottomItems.map(
+            (item): MobileBottomNavItem => ({
+              key: item.href,
+              label: item.label,
+              href: item.href,
+              active: isNavItemActive(pathname, item.href),
+              icon: <NavItemIcon href={item.href} className="h-4 w-4 shrink-0" />,
+            }),
+          ),
+          ...(user.role === "ADMIN"
+            ? [
+                {
+                  key: "more",
+                  label: "More",
+                  active: isMoreActive || moreOpen,
+                  ariaExpanded: moreOpen,
+                  ariaControls: "admin-more-sheet",
+                  onClick: () => setMoreOpen(true),
+                  icon: <MoreIcon className="h-4 w-4 shrink-0" />,
+                } satisfies MobileBottomNavItem,
+              ]
+            : []),
+        ]}
+      />
 
       {/* Admin Mobile More Sheet */}
       {user.role === "ADMIN" ? (
