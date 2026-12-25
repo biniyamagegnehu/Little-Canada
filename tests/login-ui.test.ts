@@ -37,7 +37,7 @@ describe("Phase 2.5 — Little Canada Staff Login Interface", () => {
 
     assert.ok(pageSource.includes("redirectIfAuthenticated"));
     assert.ok(pageSource.includes("bg-lc-primary"));
-    assert.ok(pageSource.includes("ThemeToggle"));
+    assert.equal(pageSource.includes("ThemeToggle"), false);
     assert.equal(pageSource.includes("#D80621"), false);
     assert.equal(formSource.includes("#D80621"), false);
     assert.equal(formSource.includes("next phase"), false);

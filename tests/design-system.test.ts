@@ -7,7 +7,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AccessDeniedCard } from "@/components/shared/access-denied-card";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,21 +28,21 @@ import { Select } from "@/components/ui/select";
 import { Skeleton, Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  getNextThemePreference,
   isValidThemePreference,
   resolveTheme,
   THEME_INIT_SCRIPT,
   THEME_STORAGE_KEY,
 } from "@/lib/theme/theme";
 
-describe("UI/UX Stage 1 — Design System & Theme Foundation", () => {
-  it("defines complete light and dark semantic design tokens in globals.css", () => {
+describe("UI/UX Stage 1 — Design System & Light-Only Theme Foundation", () => {
+  it("defines light-mode semantic design tokens in globals.css without dark-mode overrides", () => {
     const css = readFileSync(
       join(process.cwd(), "src", "app", "globals.css"),
       "utf8",
     );
 
     for (const token of [
+      "color-scheme: light",
       "--lc-primary: #c62828",
       "--lc-primary-hover: #a91f1f",
       "--lc-bg: #f8fafc",
@@ -51,13 +50,6 @@ describe("UI/UX Stage 1 — Design System & Theme Foundation", () => {
       "--lc-text: #111827",
       "--lc-text-secondary: #64748b",
       "--lc-border: #e2e8f0",
-      "--lc-bg: #0f172a",
-      "--lc-surface: #1e293b",
-      "--lc-surface-elevated: #273449",
-      "--lc-text: #f8fafc",
-      "--lc-text-secondary: #94a3b8",
-      "--lc-border: #334155",
-      "@custom-variant dark",
       "@theme inline",
     ]) {
       assert.ok(
@@ -65,53 +57,33 @@ describe("UI/UX Stage 1 — Design System & Theme Foundation", () => {
         `Missing token or directive: ${token}`,
       );
     }
+
+    assert.equal(css.includes("@custom-variant dark"), false);
+    assert.equal(css.includes(".dark {"), false);
   });
 
-  it("resolves theme preferences, validates storage keys, and includes anti-flash init script in RootLayout", () => {
+  it("enforces light-only theme resolution and clears legacy stored theme preferences in RootLayout", () => {
     assert.equal(THEME_STORAGE_KEY, "lc-theme-preference");
     assert.equal(isValidThemePreference("light"), true);
-    assert.equal(isValidThemePreference("dark"), true);
-    assert.equal(isValidThemePreference("system"), true);
+    assert.equal(isValidThemePreference("dark"), false);
+    assert.equal(isValidThemePreference("system"), false);
     assert.equal(isValidThemePreference("sepia"), false);
 
-    assert.equal(resolveTheme("light", true), "light");
-    assert.equal(resolveTheme("dark", false), "dark");
-    assert.equal(resolveTheme("system", true), "dark");
-    assert.equal(resolveTheme("system", false), "light");
-
-    assert.equal(getNextThemePreference("system"), "light");
-    assert.equal(getNextThemePreference("light"), "dark");
-    assert.equal(getNextThemePreference("dark"), "system");
+    assert.equal(resolveTheme(), "light");
 
     assert.ok(THEME_INIT_SCRIPT.includes(THEME_STORAGE_KEY));
-    assert.ok(THEME_INIT_SCRIPT.includes("prefers-color-scheme: dark"));
-    assert.ok(THEME_INIT_SCRIPT.includes('classList.add("dark")'));
+    assert.ok(THEME_INIT_SCRIPT.includes("removeItem"));
+    assert.ok(THEME_INIT_SCRIPT.includes('classList.remove("dark")'));
+    assert.ok(THEME_INIT_SCRIPT.includes('colorScheme="light"'));
+    assert.equal(THEME_INIT_SCRIPT.includes("prefers-color-scheme"), false);
 
     const layoutSrc = readFileSync(
       join(process.cwd(), "src", "app", "layout.tsx"),
       "utf8",
     );
-    assert.ok(layoutSrc.includes("suppressHydrationWarning"));
+    assert.ok(layoutSrc.includes('style={{ colorScheme: "light" }}'));
     assert.ok(layoutSrc.includes("THEME_INIT_SCRIPT"));
     assert.ok(layoutSrc.includes("<ThemeProvider>"));
-  });
-
-  it("renders accessible ThemeToggle cycle and segmented controls", () => {
-    const cycleHtml = renderToStaticMarkup(
-      createElement(ThemeToggle, { variant: "cycle" }),
-    );
-    assert.ok(cycleHtml.includes("aria-label="));
-    assert.ok(cycleHtml.includes("system"));
-
-    const segmentedHtml = renderToStaticMarkup(
-      createElement(ThemeToggle, { variant: "segmented" }),
-    );
-    assert.ok(segmentedHtml.includes('role="group"'));
-    assert.ok(segmentedHtml.includes('aria-label="Theme selection"'));
-    assert.ok(segmentedHtml.includes("Light"));
-    assert.ok(segmentedHtml.includes("Dark"));
-    assert.ok(segmentedHtml.includes("System"));
-    assert.ok(segmentedHtml.includes('aria-pressed="true"'));
   });
 
   it("renders all reusable UI primitives and shared components cleanly", () => {
@@ -211,13 +183,12 @@ describe("UI/UX Stage 1 — Design System & Theme Foundation", () => {
     assert.ok(html.includes("Confirm delete"));
   });
 
-  it("integrates ThemeToggle and semantic tokens in StaffShell", () => {
+  it("uses semantic light-mode tokens and omits ThemeToggle in StaffShell", () => {
     const shellSource = readFileSync(
       join(process.cwd(), "src", "components", "shared", "staff-shell.tsx"),
       "utf8",
     );
-    assert.ok(shellSource.includes('<ThemeToggle variant="segmented" />'));
-    assert.ok(shellSource.includes('<ThemeToggle variant="cycle" />'));
+    assert.equal(shellSource.includes("ThemeToggle"), false);
     assert.ok(shellSource.includes("bg-lc-bg"));
     assert.ok(shellSource.includes("bg-lc-surface"));
     assert.ok(shellSource.includes("text-lc-text"));
