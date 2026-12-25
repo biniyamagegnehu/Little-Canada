@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { GoogleMapEmbed } from "@/features/public-site/components/google-map-embed";
 import {
   getDirectionsUrl,
   getFormattedAddress,
-  getMapEmbedUrl,
   getPhoneHref,
   PUBLIC_BUSINESS_CONFIG,
 } from "@/lib/config/public-business";
@@ -17,6 +15,7 @@ export const metadata: Metadata = buildPublicPageMetadata({
   path: "/contact",
 });
 
+const CONTACT_HERO_IMAGE = "/images/brand/little-canada-contact-banner.webp";
 const CONTACT_PROMO_IMAGE = "/images/gallery/little-canada-courtyard.webp";
 
 function getTikTokHandle(url: string): string | null {
@@ -30,7 +29,6 @@ export default function PublicContactPage() {
   const { businessName, phone, social, openingHours } = PUBLIC_BUSINESS_CONFIG;
   const formattedAddress = getFormattedAddress(PUBLIC_BUSINESS_CONFIG);
   const directionsUrl = getDirectionsUrl(PUBLIC_BUSINESS_CONFIG);
-  const mapEmbedUrl = getMapEmbedUrl(PUBLIC_BUSINESS_CONFIG);
   const phoneHref = getPhoneHref(PUBLIC_BUSINESS_CONFIG);
   const phoneDisplay = phone.display.trim();
   const tiktokUrl = social.tiktok.trim();
@@ -38,22 +36,28 @@ export default function PublicContactPage() {
 
   return (
     <div className="bg-lc-bg text-lc-text">
-      {/* 1. Top Section: Full-Width Interactive Google Map */}
-      <section aria-label={`${businessName} location map`} className="w-full">
-        <div className="relative h-[300px] w-full overflow-hidden bg-lc-surface-muted sm:h-[380px] lg:h-[460px]">
-          {mapEmbedUrl ? (
-            <GoogleMapEmbed
-              src={mapEmbedUrl}
-              title={`${businessName} Burger and Pizza location on Google Maps`}
-            />
-          ) : null}
+      {/* 1. Top Section: Compact Café Banner Image */}
+      <section
+        aria-label={`${businessName} Canadian-themed seating area`}
+        className="w-full px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8"
+      >
+        <div className="relative mx-auto h-[185px] w-full max-w-6xl overflow-hidden rounded-2xl border border-lc-border bg-lc-surface-muted sm:h-[210px] lg:h-[245px] lg:rounded-3xl">
+          <Image
+            src={CONTACT_HERO_IMAGE}
+            alt="Toronto and Montréal Canadian maple leaf banner, hanging vines, and woven wall decor inside Little Canada"
+            fill
+            priority
+            unoptimized
+            sizes="(max-width: 1152px) 100vw, 1152px"
+            className="object-cover object-[center_22%]"
+          />
         </div>
       </section>
 
       {/* 2. Overlapping Business Information Panel */}
       <section
         aria-label="Business information"
-        className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 md:-mt-16 lg:-mt-20 lg:px-8"
+        className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 md:-mt-8 lg:-mt-10 lg:px-8"
       >
         <div className="mt-4 overflow-hidden rounded-2xl border border-lc-border bg-lc-surface shadow-md md:mt-0 lg:rounded-3xl">
           <div className="grid grid-cols-1 divide-y divide-lc-border md:grid-cols-3 md:divide-x md:divide-y-0">
