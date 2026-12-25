@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -400,7 +399,6 @@ export function CustomerOrderTracker({
         <div aria-hidden="true" className="h-1.5 w-full bg-lc-primary" />
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <BrandWordmark subtitle="Order Tracking" />
-          <ThemeToggle variant="cycle" />
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">{content}</main>

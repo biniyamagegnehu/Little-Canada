@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PUBLIC_NAV_ITEMS } from "@/features/public-site/types";
 import {
   getWhatsAppChatUrl,
@@ -149,7 +148,6 @@ export function PublicNavbar() {
 
         {/* Desktop Actions */}
         <div className="hidden items-center gap-2.5 md:flex">
-          <ThemeToggle variant="cycle" />
           {whatsAppUrl ? (
             <a
               href={whatsAppUrl}
@@ -164,7 +162,6 @@ export function PublicNavbar() {
 
         {/* Mobile Controls */}
         <div className="flex items-center gap-2 md:hidden">
-          <ThemeToggle variant="cycle" />
           <button
             ref={toggleButtonRef}
             type="button"

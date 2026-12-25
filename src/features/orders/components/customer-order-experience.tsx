@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CustomerOrderTracker } from "@/features/orders/components/customer-order-tracker";
@@ -319,7 +318,6 @@ export function CustomerOrderExperience({
                 </p>
               </div>
             ) : null}
-            <ThemeToggle variant="cycle" />
           </div>
         </div>
       </header>

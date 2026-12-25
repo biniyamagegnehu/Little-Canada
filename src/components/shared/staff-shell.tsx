@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -252,7 +251,6 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
               <span className="hidden text-xs text-lc-text-secondary md:inline">
                 {user.name}
               </span>
-              <ThemeToggle variant="cycle" />
               <Button
                 type="button"
                 variant="secondary"
@@ -380,14 +378,6 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
 
         <div className="space-y-3 border-t border-lc-border p-3">
           {!sidebarCollapsed ? (
-            <ThemeToggle variant="segmented" />
-          ) : (
-            <div className="flex justify-center">
-              <ThemeToggle variant="cycle" />
-            </div>
-          )}
-
-          {!sidebarCollapsed ? (
             <div className="rounded-xl border border-lc-border bg-lc-surface-muted p-3">
               <p className="truncate text-sm font-semibold text-lc-text">
                 {user.name}
@@ -431,7 +421,6 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
             <span className="hidden sm:inline-flex">
               <Badge variant="primary">{user.role}</Badge>
             </span>
-            <ThemeToggle variant="cycle" />
             {user.role === "STAFF" ? (
               <Button
                 type="button"
@@ -456,7 +445,6 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
           <BrandWordmark subtitle="Staff Portal" />
           <div className="flex items-center gap-2.5">
             <Badge variant="primary">{user.role}</Badge>
-            <ThemeToggle variant="cycle" />
             <Button
               type="button"
               variant="secondary"
@@ -638,13 +626,6 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
                   <span>Kitchen</span>
                 </Link>
               ) : null}
-            </div>
-
-            <div className="space-y-2 border-t border-lc-border pt-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-lc-text-secondary">
-                Appearance
-              </p>
-              <ThemeToggle variant="segmented" />
             </div>
 
             <Button
