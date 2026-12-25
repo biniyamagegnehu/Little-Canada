@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PublicFooter } from "@/features/public-site/components/public-footer";
+import { PublicMobileBottomNav } from "@/features/public-site/components/public-mobile-bottom-nav";
 import { PublicNavbar } from "@/features/public-site/components/public-navbar";
 import {
   buildRestaurantJsonLd,
@@ -14,7 +15,7 @@ export default function PublicSiteLayout({
   const restaurantJsonLd = serializeJsonLd(buildRestaurantJsonLd());
 
   return (
-    <div className="flex min-h-screen flex-col bg-lc-bg text-lc-text">
+    <div className="flex min-h-screen flex-col bg-lc-bg pb-20 text-lc-text md:pb-0">
       <link rel="preconnect" href="https://www.youtube.com" />
       <link rel="preconnect" href="https://i.ytimg.com" />
       <a
@@ -32,6 +33,7 @@ export default function PublicSiteLayout({
         {children}
       </main>
       <PublicFooter />
+      <PublicMobileBottomNav />
     </div>
   );
 }
