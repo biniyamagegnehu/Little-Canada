@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root {
+  color-scheme: light;
+
   /* Brand */
   --lc-primary: #c62828;
   --lc-primary-hover: #a91f1f;
@@ -46,46 +46,6 @@
   --lc-shadow-lg: 0 16px 32px -8px rgba(15, 23, 42, 0.14);
   --lc-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --lc-page-max-width: 80rem;
-}
-
-.dark {
-  /* Brand */
-  --lc-primary: #c62828;
-  --lc-primary-hover: #a91f1f;
-  --lc-primary-active: #8e1919;
-  --lc-primary-foreground: #ffffff;
-  --lc-primary-soft: rgba(198, 40, 40, 0.2);
-
-  /* Surfaces & Text (Dark) */
-  --lc-bg: #0f172a;
-  --lc-surface: #1e293b;
-  --lc-surface-elevated: #273449;
-  --lc-surface-muted: #162032;
-  --lc-text: #f8fafc;
-  --lc-text-secondary: #94a3b8;
-  --lc-border: #334155;
-
-  /* Semantic Status (Dark) */
-  --lc-success: #4ade80;
-  --lc-success-bg: rgba(21, 128, 61, 0.18);
-  --lc-success-border: rgba(74, 222, 128, 0.3);
-
-  --lc-warning: #fbbf24;
-  --lc-warning-bg: rgba(180, 83, 9, 0.2);
-  --lc-warning-border: rgba(251, 191, 36, 0.3);
-
-  --lc-danger: #f87171;
-  --lc-danger-bg: rgba(185, 28, 28, 0.2);
-  --lc-danger-border: rgba(248, 113, 113, 0.32);
-
-  --lc-info: #60a5fa;
-  --lc-info-bg: rgba(29, 78, 216, 0.2);
-  --lc-info-border: rgba(96, 165, 250, 0.3);
-
-  /* Elevation (Dark) */
-  --lc-shadow-sm: 0 1px 2px 0 rgba(2, 6, 23, 0.35);
-  --lc-shadow-md: 0 6px 16px -4px rgba(2, 6, 23, 0.45);
-  --lc-shadow-lg: 0 20px 40px -10px rgba(2, 6, 23, 0.65);
 }
 
 @theme inline {
