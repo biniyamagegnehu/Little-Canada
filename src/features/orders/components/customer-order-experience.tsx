@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
+import {
+  MobileBottomNav,
+  type MobileBottomNavItem,
+} from "@/components/shared/mobile-bottom-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CustomerOrderTracker } from "@/features/orders/components/customer-order-tracker";
@@ -289,8 +293,90 @@ export function CustomerOrderExperience({
       ? activeCategories
       : activeCategories.filter((c) => c.id === selectedCategoryId);
 
+  const mobileNavItems: MobileBottomNavItem[] = confirmedOrder
+    ? [
+        {
+          key: "menu",
+          label: "Menu",
+          onClick: handleStartNewOrder,
+          icon: (
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+              <path strokeLinecap="round" d="M4 5.5h12M4 10h12M4 14.5h8" />
+            </svg>
+          ),
+        },
+        {
+          key: "track",
+          label: "Track",
+          active: isTrackingConfirmed,
+          onClick: () => setIsTrackingConfirmed(true),
+          icon: (
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+              <circle cx="10" cy="10" r="6.5" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10 6.5V10l2.5 1.5" />
+            </svg>
+          ),
+        },
+        {
+          key: "summary",
+          label: "Order",
+          active: !isTrackingConfirmed,
+          onClick: () => setIsTrackingConfirmed(false),
+          icon: (
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 3.5h10v13l-2.5-1.5L10 16.5 7.5 15 5 16.5v-13Z" />
+              <path strokeLinecap="round" d="M8 7.5h4M8 10.5h4" />
+            </svg>
+          ),
+        },
+      ]
+    : [
+        {
+          key: "menu",
+          label: "Menu",
+          active: !reviewOpen,
+          onClick: () => {
+            setReviewOpen(false);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          },
+          icon: (
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+              <path strokeLinecap="round" d="M4 5.5h12M4 10h12M4 14.5h8" />
+            </svg>
+          ),
+        },
+        {
+          key: "cart",
+          label: "Cart",
+          active: reviewOpen,
+          badge: totalItems,
+          onClick: () => {
+            setSubmitError(null);
+            setReviewOpen(true);
+          },
+          icon: (
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h2l1.6 7.5a1 1 0 0 0 1 .8h6.9a1 1 0 0 0 1-.8L17 6.5H6" />
+              <circle cx="8.5" cy="15.5" r="1.25" />
+              <circle cx="14.5" cy="15.5" r="1.25" />
+            </svg>
+          ),
+        },
+        {
+          key: "home",
+          label: "Home",
+          href: "/",
+          icon: (
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 9.5 10 4l6.5 5.5" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5.5 8.5v7.25a.75.75 0 0 0 .75.75h7.5a.75.75 0 0 0 .75-.75V8.5" />
+            </svg>
+          ),
+        },
+      ];
+
   return (
-    <div className="min-h-screen bg-lc-bg pb-28 text-lc-text">
+    <div className="min-h-screen bg-lc-bg pb-40 text-lc-text md:pb-28">
       {/* Top Canadian accent + compact mobile-first header */}
       <header className="sticky top-0 z-30 border-b border-lc-border bg-lc-surface/95 backdrop-blur">
         <div aria-hidden="true" className="h-1.5 w-full bg-lc-primary" />
@@ -596,7 +682,7 @@ export function CustomerOrderExperience({
 
       {/* Sticky Bottom Cart Bar */}
       {verification?.canOrder && !confirmedOrder && totalItems > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-lc-border bg-lc-surface/95 px-4 py-3 shadow-lg backdrop-blur">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-lc-border bg-lc-surface/95 px-4 py-3 shadow-lg backdrop-blur md:bottom-0">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-lc-text-secondary">
@@ -648,6 +734,11 @@ export function CustomerOrderExperience({
           setCart((prev) => ({ ...prev, notes }))
         }
         onSubmitOrder={() => void handleSubmitOrder()}
+      />
+
+      <MobileBottomNav
+        ariaLabel="Customer ordering navigation"
+        items={mobileNavItems}
       />
     </div>
   );

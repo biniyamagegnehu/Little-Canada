@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
+import {
+  MobileBottomNav,
+  type MobileBottomNavItem,
+} from "@/components/shared/mobile-bottom-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -393,6 +397,42 @@ export function CustomerOrderTracker({
     return content;
   }
 
+  const trackerMobileNavItems: MobileBottomNavItem[] = [
+    {
+      key: "status",
+      label: "Status",
+      active: true,
+      onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+      icon: (
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+          <circle cx="10" cy="10" r="6.5" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 6.5V10l2.5 1.5" />
+        </svg>
+      ),
+    },
+    {
+      key: "menu",
+      label: "Menu",
+      href: "/menu",
+      icon: (
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+          <path strokeLinecap="round" d="M4 5.5h12M4 10h12M4 14.5h8" />
+        </svg>
+      ),
+    },
+    {
+      key: "contact",
+      label: "Contact",
+      href: "/contact",
+      icon: (
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 shrink-0">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10 17s5-4.3 5-8.25A5 5 0 0 0 5 8.75C5 12.7 10 17 10 17Z" />
+          <circle cx="10" cy="8.75" r="1.75" />
+        </svg>
+      ),
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-lc-bg text-lc-text">
       <header className="sticky top-0 z-30 border-b border-lc-border bg-lc-surface/95 backdrop-blur">
@@ -401,7 +441,13 @@ export function CustomerOrderTracker({
           <BrandWordmark subtitle="Order Tracking" />
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-6">{content}</main>
+      <main className="mx-auto max-w-3xl px-4 py-6 pb-24 md:pb-6">
+        {content}
+      </main>
+      <MobileBottomNav
+        ariaLabel="Order tracking navigation"
+        items={trackerMobileNavItems}
+      />
     </div>
   );
 }
