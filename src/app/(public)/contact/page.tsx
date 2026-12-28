@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  getDirectionsUrl,
-  getFormattedAddress,
-  getPhoneHref,
-  PUBLIC_BUSINESS_CONFIG,
-} from "@/lib/config/public-business";
+  formatOpeningHourDisplay,
+  formatPhoneHref,
+  getTikTokHandle,
+} from "@/features/business-settings/defaults";
+import { getPublicBusinessSettings } from "@/features/business-settings/service";
+import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
 import { buildPublicPageMetadata } from "@/lib/seo/public-metadata";
 
 export const metadata: Metadata = buildPublicPageMetadata({
@@ -18,27 +19,21 @@ export const metadata: Metadata = buildPublicPageMetadata({
 const CONTACT_HERO_IMAGE = "/images/brand/little-canada-contact-banner.webp";
 const CONTACT_PROMO_IMAGE = "/images/gallery/little-canada-courtyard.webp";
 
-function getTikTokHandle(url: string): string | null {
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-  const match = trimmed.match(/tiktok\.com\/@([^/?#]+)/i);
-  return match?.[1] ? `@${match[1]}` : trimmed;
-}
-
-export default function PublicContactPage() {
-  const { businessName, phone, social, openingHours } = PUBLIC_BUSINESS_CONFIG;
-  const formattedAddress = getFormattedAddress(PUBLIC_BUSINESS_CONFIG);
-  const directionsUrl = getDirectionsUrl(PUBLIC_BUSINESS_CONFIG);
-  const phoneHref = getPhoneHref(PUBLIC_BUSINESS_CONFIG);
-  const phoneDisplay = phone.display.trim();
-  const tiktokUrl = social.tiktok.trim();
+export default async function PublicContactPage() {
+  const settings = await getPublicBusinessSettings();
+  const formattedAddress = settings.address.trim();
+  const directionsUrl = settings.mapsUrl.trim();
+  const phoneDisplay = settings.phoneDisplay.trim();
+  const phoneHref = formatPhoneHref(phoneDisplay);
+  const email = settings.email.trim();
+  const tiktokUrl = settings.tiktokUrl.trim();
   const tiktokHandle = getTikTokHandle(tiktokUrl);
 
   return (
     <div className="bg-lc-bg text-lc-text">
       {/* 1. Top Section: Compact Café Banner Image */}
       <section
-        aria-label={`${businessName} Canadian-themed seating area`}
+        aria-label={`${settings.businessName} Canadian-themed seating area`}
         className="w-full px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8"
       >
         <div className="relative mx-auto h-[185px] w-full max-w-6xl overflow-hidden rounded-2xl border border-lc-border bg-lc-surface-muted sm:h-[210px] lg:h-[245px] lg:rounded-3xl">
@@ -66,32 +61,32 @@ export default function PublicContactPage() {
               <h2 className="text-xs font-semibold uppercase tracking-[0.22em] text-lc-primary">
                 Opening Hours
               </h2>
-              {openingHours.length > 0 ? (
+              {settings.isTemporarilyClosed ? (
+                <p className="mt-3 rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-xs font-semibold text-lc-danger">
+                  Temporarily Closed
+                </p>
+              ) : null}
+              {settings.openingHours.length > 0 ? (
                 <dl className="mt-4 space-y-2 text-sm">
-                  {openingHours.map((entry) => {
-                    const closed =
-                      Boolean(entry.isClosed) ||
-                      entry.hours.trim().toLowerCase() === "closed";
-                    return (
-                      <div
-                        key={entry.dayLabel}
-                        className="flex items-baseline justify-between gap-3"
+                  {settings.openingHours.map((entry) => (
+                    <div
+                      key={entry.dayLabel}
+                      className="flex items-baseline justify-between gap-3"
+                    >
+                      <dt className="font-medium text-lc-text">
+                        {entry.dayLabel}
+                      </dt>
+                      <dd
+                        className={
+                          entry.isClosed
+                            ? "shrink-0 font-medium text-lc-danger"
+                            : "shrink-0 text-lc-text-secondary"
+                        }
                       >
-                        <dt className="font-medium text-lc-text">
-                          {entry.dayLabel}
-                        </dt>
-                        <dd
-                          className={
-                            closed
-                              ? "shrink-0 font-medium text-lc-danger"
-                              : "shrink-0 text-lc-text-secondary"
-                          }
-                        >
-                          {closed ? "Closed" : entry.hours}
-                        </dd>
-                      </div>
-                    );
-                  })}
+                        {formatOpeningHourDisplay(entry)}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
               ) : (
                 <p className="mt-4 text-sm text-lc-text-secondary">
@@ -128,6 +123,20 @@ export default function PublicContactPage() {
                       className="mt-0.5 inline-flex min-h-9 items-center font-medium text-lc-text transition-colors hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
                     >
                       {phoneDisplay}
+                    </a>
+                  </div>
+                ) : null}
+
+                {email ? (
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-lc-text-secondary">
+                      Email
+                    </p>
+                    <a
+                      href={`mailto:${email}`}
+                      className="mt-0.5 inline-flex min-h-9 items-center break-all font-medium text-lc-text transition-colors hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+                    >
+                      {email}
                     </a>
                   </div>
                 ) : null}
@@ -171,8 +180,8 @@ export default function PublicContactPage() {
                   Follow Us
                 </h2>
                 <p className="text-sm leading-relaxed text-lc-text-secondary">
-                  Follow {businessName} for updates, dishes, and moments from
-                  our café.
+                  Follow {settings.businessName} for updates, dishes, and
+                  moments from our café.
                 </p>
                 {tiktokHandle ? (
                   <p className="text-sm font-semibold text-lc-text">
@@ -198,13 +207,12 @@ export default function PublicContactPage() {
         </div>
       </section>
 
-      {/* 3. Lower Promotional Section (replaces the reference's message form) */}
+      {/* 3. Lower Promotional Section */}
       <section
         aria-labelledby="contact-promo-heading"
         className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8"
       >
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
-          {/* LEFT: A Taste of Little Canada */}
           <div className="space-y-6 lg:col-span-6">
             <div className="space-y-3">
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-lc-primary">
@@ -221,9 +229,8 @@ export default function PublicContactPage() {
             <div aria-hidden="true" className="h-0.5 w-12 bg-lc-primary" />
 
             <p className="max-w-xl text-base leading-relaxed text-lc-text-secondary sm:text-lg">
-              Discover {businessName}, explore our menu, and find something
-              delicious to enjoy. Whether you&apos;re stopping by for a meal or
-              spending time with friends, we&apos;d love to welcome you.
+              {settings.aboutIntro.trim() ||
+                `Discover ${settings.businessName}, explore our menu, and find something delicious to enjoy. Whether you're stopping by for a meal or spending time with friends, we'd love to welcome you.`}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -242,7 +249,6 @@ export default function PublicContactPage() {
             </div>
           </div>
 
-          {/* RIGHT: Café Photograph */}
           <div className="lg:col-span-6">
             <figure className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-lc-border bg-lc-surface-muted sm:aspect-[5/4] lg:rounded-3xl">
               <Image

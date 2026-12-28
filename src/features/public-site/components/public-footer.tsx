@@ -1,19 +1,26 @@
 import Link from "next/link";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
-import { PUBLIC_NAV_ITEMS } from "@/features/public-site/types";
 import {
-  getConfiguredSocialLinks,
-  getWhatsAppChatUrl,
-  PUBLIC_BUSINESS_CONFIG,
-} from "@/lib/config/public-business";
+  formatWhatsAppUrl,
+} from "@/features/business-settings/defaults";
+import { getPublicBusinessSettings } from "@/features/business-settings/service";
+import { PUBLIC_NAV_ITEMS } from "@/features/public-site/types";
 
 const COPYRIGHT_YEAR = 2026;
 
-export function PublicFooter() {
-  const whatsAppUrl = getWhatsAppChatUrl(PUBLIC_BUSINESS_CONFIG);
-  const socialLinks = getConfiguredSocialLinks(PUBLIC_BUSINESS_CONFIG);
+export async function PublicFooter() {
+  const settings = await getPublicBusinessSettings();
+  const whatsAppUrl = formatWhatsAppUrl(
+    settings.whatsappNumber,
+    settings.whatsappMessage,
+  );
+  const socialLinks = [
+    { key: "instagram", label: "Instagram", url: settings.instagramUrl.trim() },
+    { key: "facebook", label: "Facebook", url: settings.facebookUrl.trim() },
+    { key: "tiktok", label: "TikTok", url: settings.tiktokUrl.trim() },
+  ].filter((item) => item.url.length > 0);
   const hasConnectLinks = Boolean(whatsAppUrl) || socialLinks.length > 0;
-  const description = PUBLIC_BUSINESS_CONFIG.shortDescription.trim();
+  const description = settings.shortDescription.trim();
 
   return (
     <footer className="border-t border-lc-border bg-lc-surface text-lc-text">
@@ -28,7 +35,7 @@ export function PublicFooter() {
           {/* Brand Column */}
           <div className="space-y-3">
             <div className="inline-flex">
-              <BrandWordmark subtitle={PUBLIC_BUSINESS_CONFIG.tagline} />
+              <BrandWordmark subtitle={settings.tagline} />
             </div>
             {description ? (
               <p className="max-w-sm text-sm leading-relaxed text-lc-text-secondary">
@@ -96,8 +103,8 @@ export function PublicFooter() {
 
         <div className="mt-8 border-t border-lc-border pt-6 text-xs text-lc-text-secondary">
           <p>
-            &copy; {COPYRIGHT_YEAR} {PUBLIC_BUSINESS_CONFIG.businessName}. All
-            rights reserved.
+            &copy; {COPYRIGHT_YEAR} {settings.businessName}. All rights
+            reserved.
           </p>
         </div>
       </div>

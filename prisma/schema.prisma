@@ -235,3 +235,29 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
+
+model BusinessSettings {
+  id                  String   @id @default("default")
+  businessName        String   @default("Little Canada")
+  tagline             String   @default("Burger • Pizza • Café")
+  shortDescription    String   @default("")
+  aboutIntro          String   @default("")
+  phoneDisplay        String   @default("0988984865")
+  email               String   @default("")
+  address             String   @default("Unity University, Addis Ababa 1000")
+  mapsUrl             String   @default("https://maps.app.goo.gl/59ZJbXs3Z1sMoLa27")
+  mapsEmbedUrl        String   @default("https://maps.google.com/maps?q=9.000594,38.8060824&z=17&output=embed")
+  tiktokUrl           String   @default("https://www.tiktok.com/@little.canada16")
+  instagramUrl        String   @default("")
+  facebookUrl         String   @default("")
+  whatsappNumber      String   @default("")
+  whatsappMessage     String   @default("Hello Little Canada, I would like to inquire about your menu.")
+  logoUrl             String?
+  coverImageUrl       String?
+  isTemporarilyClosed Boolean  @default(false)
+  openingHours        Json
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@map("business_settings")
+}

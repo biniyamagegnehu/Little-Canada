@@ -1,27 +1,19 @@
-import { GoogleMapEmbed } from "@/features/public-site/components/google-map-embed";
 import {
-  getDirectionsUrl,
-  getFormattedAddress,
-  getMapEmbedUrl,
-  getPhoneHref,
-  PUBLIC_BUSINESS_CONFIG,
-} from "@/lib/config/public-business";
+  formatOpeningHourDisplay,
+  formatPhoneHref,
+  getTikTokHandle,
+} from "@/features/business-settings/defaults";
+import { getPublicBusinessSettings } from "@/features/business-settings/service";
+import { GoogleMapEmbed } from "@/features/public-site/components/google-map-embed";
 
-function getTikTokHandle(url: string): string | null {
-  const trimmed = url.trim();
-  if (!trimmed) return null;
-  const match = trimmed.match(/tiktok\.com\/@([^/?#]+)/i);
-  return match?.[1] ? `@${match[1]}` : trimmed;
-}
-
-export function ContactHoursSection() {
-  const { businessName, phone, social, openingHours } = PUBLIC_BUSINESS_CONFIG;
-  const formattedAddress = getFormattedAddress(PUBLIC_BUSINESS_CONFIG);
-  const directionsUrl = getDirectionsUrl(PUBLIC_BUSINESS_CONFIG);
-  const mapEmbedUrl = getMapEmbedUrl(PUBLIC_BUSINESS_CONFIG);
-  const phoneHref = getPhoneHref(PUBLIC_BUSINESS_CONFIG);
-  const phoneDisplay = phone.display.trim();
-  const tiktokUrl = social.tiktok.trim();
+export async function ContactHoursSection() {
+  const settings = await getPublicBusinessSettings();
+  const formattedAddress = settings.address.trim();
+  const directionsUrl = settings.mapsUrl.trim();
+  const mapEmbedUrl = settings.mapsEmbedUrl.trim();
+  const phoneDisplay = settings.phoneDisplay.trim();
+  const phoneHref = formatPhoneHref(phoneDisplay);
+  const tiktokUrl = settings.tiktokUrl.trim();
   const tiktokHandle = getTikTokHandle(tiktokUrl);
 
   return (
@@ -48,8 +40,9 @@ export function ContactHoursSection() {
                     Pull up a chair.
                   </h2>
                   <p className="max-w-lg text-base leading-relaxed text-lc-text-secondary">
-                    Walk-ins are always welcome. Come enjoy your favourites at{" "}
-                    {businessName}.
+                    {settings.isTemporarilyClosed
+                      ? `${settings.businessName} is temporarily closed. Please check back soon for updated hours.`
+                      : `Walk-ins are always welcome. Come enjoy your favourites at ${settings.businessName}.`}
                   </p>
                 </div>
 
@@ -104,32 +97,27 @@ export function ContactHoursSection() {
                     <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lc-text-secondary">
                       Hours
                     </h3>
-                    {openingHours.length > 0 ? (
+                    {settings.openingHours.length > 0 ? (
                       <dl className="mt-2.5 space-y-1.5 text-sm">
-                        {openingHours.map((entry) => {
-                          const closed =
-                            Boolean(entry.isClosed) ||
-                            entry.hours.trim().toLowerCase() === "closed";
-                          return (
-                            <div
-                              key={entry.dayLabel}
-                              className="flex items-baseline justify-between gap-3"
+                        {settings.openingHours.map((entry) => (
+                          <div
+                            key={entry.dayLabel}
+                            className="flex items-baseline justify-between gap-3"
+                          >
+                            <dt className="font-medium text-lc-text">
+                              {entry.dayLabel}
+                            </dt>
+                            <dd
+                              className={
+                                entry.isClosed
+                                  ? "shrink-0 font-medium text-lc-danger"
+                                  : "shrink-0 text-lc-text-secondary"
+                              }
                             >
-                              <dt className="font-medium text-lc-text">
-                                {entry.dayLabel}
-                              </dt>
-                              <dd
-                                className={
-                                  closed
-                                    ? "shrink-0 font-medium text-lc-danger"
-                                    : "shrink-0 text-lc-text-secondary"
-                                }
-                              >
-                                {closed ? "Closed" : entry.hours}
-                              </dd>
-                            </div>
-                          );
-                        })}
+                              {formatOpeningHourDisplay(entry)}
+                            </dd>
+                          </div>
+                        ))}
                       </dl>
                     ) : (
                       <p className="mt-2 text-sm text-lc-text-secondary">
@@ -141,37 +129,38 @@ export function ContactHoursSection() {
               </div>
 
               {/* 4. Bottom Action Buttons */}
-              <div className="mt-7 grid grid-cols-2 gap-3 sm:mt-10 sm:flex sm:flex-wrap sm:items-center">
-                {tiktokUrl ? (
-                  <a
-                    href={tiktokUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-lc-primary px-5 py-2.5 text-sm font-semibold text-lc-primary-foreground shadow-xs transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary sm:px-6"
-                  >
-                    TikTok
-                  </a>
-                ) : null}
-
-                {directionsUrl ? (
-                  <a
-                    href={directionsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center rounded-full border border-lc-border bg-lc-surface px-5 py-2.5 text-sm font-semibold text-lc-text transition-colors hover:border-lc-primary hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary sm:px-6"
-                  >
-                    Get Directions
-                  </a>
-                ) : null}
-              </div>
+              {tiktokUrl || directionsUrl ? (
+                <div className="mt-8 grid grid-cols-2 gap-2.5 sm:mt-10 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+                  {tiktokUrl ? (
+                    <a
+                      href={tiktokUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center justify-center rounded-full bg-lc-primary px-4 py-2.5 text-sm font-semibold text-lc-primary-foreground shadow-xs transition-colors hover:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary sm:px-7"
+                    >
+                      TikTok
+                    </a>
+                  ) : null}
+                  {directionsUrl ? (
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center justify-center rounded-full border border-lc-border bg-lc-surface px-4 py-2.5 text-sm font-semibold text-lc-text transition-colors hover:border-lc-primary hover:text-lc-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary sm:px-7"
+                    >
+                      Get Directions
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
-            {/* 5. RIGHT COLUMN (~45%) / BOTTOM (Mobile): Responsive Interactive Google Map */}
-            <div className="relative h-[300px] w-full overflow-hidden border-t border-lc-border bg-lc-surface-muted sm:h-[360px] lg:h-[440px] lg:self-center lg:border-t-0">
+            {/* RIGHT COLUMN (~45%): Embedded Interactive Google Map */}
+            <div className="relative h-[300px] w-full overflow-hidden border-t border-lc-border bg-lc-surface-muted sm:h-[360px] lg:h-full lg:min-h-[440px] lg:border-t-0 lg:border-l">
               {mapEmbedUrl ? (
                 <GoogleMapEmbed
                   src={mapEmbedUrl}
-                  title={`${businessName} Burger and Pizza location on Google Maps`}
+                  title={`${settings.businessName} Burger and Pizza location on Google Maps`}
                 />
               ) : null}
             </div>
