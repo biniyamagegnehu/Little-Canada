@@ -8,6 +8,7 @@ import type { UserRole } from "@/generated/prisma/enums";
 export const ROLE_POLICIES = {
   ALL_STAFF: ["ADMIN", "STAFF", "KITCHEN"] as const satisfies readonly UserRole[],
   TABLES_AND_SESSIONS: ["ADMIN", "STAFF"] as const satisfies readonly UserRole[],
+  TABLES_MANAGEMENT: ["ADMIN"] as const satisfies readonly UserRole[],
   ORDERS_VIEW: ["ADMIN", "STAFF", "KITCHEN"] as const satisfies readonly UserRole[],
   KITCHEN_OPERATIONS: ["ADMIN", "KITCHEN"] as const satisfies readonly UserRole[],
   PAYMENTS_AND_CLOSING: ["ADMIN", "STAFF"] as const satisfies readonly UserRole[],

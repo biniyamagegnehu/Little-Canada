@@ -33,7 +33,11 @@ const EMPTY_FORM: TableFormState = {
   isActive: true,
 };
 
-export function TableManager() {
+interface TableManagerProps {
+  canManageTables?: boolean;
+}
+
+export function TableManager({ canManageTables = true }: TableManagerProps) {
   const [tables, setTables] = useState<AdminTableDto[]>([]);
   const [pagination, setPagination] = useState<TablePaginationMeta>({
     page: 1,
@@ -211,13 +215,19 @@ export function TableManager() {
   return (
     <PageContainer className="space-y-6">
       <PageHeader
-        eyebrow="Floor & QR Management"
+        eyebrow={canManageTables ? "Floor & QR Management" : "Front of House"}
         title="Tables & QR Codes"
-        description="Manage café tables and download their permanent customer QR codes."
+        description={
+          canManageTables
+            ? "Manage café tables and download their permanent customer QR codes."
+            : "View café tables and open their permanent customer QR codes."
+        }
         actions={
-          <Button type="button" onClick={startCreate} className="h-10">
-            Add Table
-          </Button>
+          canManageTables ? (
+            <Button type="button" onClick={startCreate} className="h-10">
+              Add Table
+            </Button>
+          ) : undefined
         }
       />
 
@@ -230,8 +240,15 @@ export function TableManager() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Create / Edit Table Form */}
+      <div
+        className={
+          canManageTables
+            ? "grid grid-cols-1 gap-6 lg:grid-cols-3"
+            : "grid grid-cols-1 gap-6"
+        }
+      >
+        {/* Create / Edit Table Form (ADMIN only) */}
+        {canManageTables ? (
         <form
           onSubmit={handleSubmit}
           noValidate
@@ -309,9 +326,14 @@ export function TableManager() {
                 : "Create Table"}
           </Button>
         </form>
+        ) : null}
 
         {/* Table List */}
-        <div className="space-y-4 lg:col-span-2">
+        <div
+          className={
+            canManageTables ? "space-y-4 lg:col-span-2" : "space-y-4"
+          }
+        >
           <div className="flex flex-col gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:flex-row">
             <div className="flex-1">
               <Label htmlFor="table-search" className="sr-only">
@@ -373,7 +395,11 @@ export function TableManager() {
           ) : tables.length === 0 ? (
             <EmptyState
               title="No tables found."
-              description="Add a table using the form to generate its permanent QR code."
+              description={
+                canManageTables
+                  ? "Add a table using the form to generate its permanent QR code."
+                  : "No tables are currently available. Ask an administrator to configure tables."
+              }
             />
           ) : (
             <div className="space-y-3">
@@ -408,36 +434,40 @@ export function TableManager() {
                     >
                       View QR
                     </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => startEdit(table)}
-                      className="h-9"
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleToggleActive(table)}
-                      className="h-9"
-                    >
-                      {table.isActive ? "Deactivate" : "Activate"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-9 text-lc-danger hover:bg-lc-danger-bg hover:text-lc-danger"
-                      onClick={() => {
-                        setDeleteError(null);
-                        setDeleteTarget(table);
-                      }}
-                    >
-                      Delete
-                    </Button>
+                    {canManageTables ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => startEdit(table)}
+                          className="h-9"
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleToggleActive(table)}
+                          className="h-9"
+                        >
+                          {table.isActive ? "Deactivate" : "Activate"}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-9 text-lc-danger hover:bg-lc-danger-bg hover:text-lc-danger"
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget(table);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -475,22 +505,24 @@ export function TableManager() {
 
       <TableQrDialog table={qrTarget} onClose={() => setQrTarget(null)} />
 
-      <ConfirmDeleteDialog
-        open={Boolean(deleteTarget)}
-        title="Delete table"
-        description={
-          deleteTarget
-            ? `Are you sure you want to delete "${deleteTarget.tableNumber}"? Tables with session history cannot be deleted; deactivate them instead.`
-            : ""
-        }
-        isDeleting={isDeleting}
-        errorMessage={deleteError}
-        onCancel={() => {
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={handleConfirmDelete}
-      />
+      {canManageTables ? (
+        <ConfirmDeleteDialog
+          open={Boolean(deleteTarget)}
+          title="Delete table"
+          description={
+            deleteTarget
+              ? `Are you sure you want to delete "${deleteTarget.tableNumber}"? Tables with session history cannot be deleted; deactivate them instead.`
+              : ""
+          }
+          isDeleting={isDeleting}
+          errorMessage={deleteError}
+          onCancel={() => {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }}
+          onConfirm={handleConfirmDelete}
+        />
+      ) : null}
     </PageContainer>
   );
 }

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
-    await requireRequestRole(request, ROLE_POLICIES.TABLES_AND_SESSIONS);
+    await requireRequestRole(request, ROLE_POLICIES.TABLES_MANAGEMENT);
 
     const body = await parseJsonBody(request);
     const input = parseWithSchema(createTableSchema, body);

@@ -38,7 +38,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
     assertSameOrigin(request);
-    await requireRequestRole(request, ROLE_POLICIES.TABLES_AND_SESSIONS);
+    await requireRequestRole(request, ROLE_POLICIES.TABLES_MANAGEMENT);
 
     const { id: rawId } = await context.params;
     const id = parseWithSchema(tableIdParamSchema, rawId);
@@ -55,7 +55,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
     assertSameOrigin(request);
-    await requireRequestRole(request, ROLE_POLICIES.TABLES_AND_SESSIONS);
+    await requireRequestRole(request, ROLE_POLICIES.TABLES_MANAGEMENT);
 
     const { id: rawId } = await context.params;
     const id = parseWithSchema(tableIdParamSchema, rawId);
