@@ -226,6 +226,7 @@ describe("Phase 2.6 — Protected Staff Layouts & Role-Based Navigation", () => 
       "Table Sessions",
       "Kitchen",
       "Reports",
+      "Staff Accounts",
     ]);
 
     const staffLabels = getNavItemsForRole("STAFF").map((i) => i.label);
