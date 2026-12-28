@@ -112,6 +112,14 @@ function NavItemIcon({ href, className = "h-4 w-4 shrink-0" }: { href: string; c
       </svg>
     );
   }
+  if (href.includes("settings")) {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+        <circle cx="10" cy="10" r="2.75" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 3.25v1.5M10 15.25v1.5M3.25 10h1.5M15.25 10h1.5M5.23 5.23l1.06 1.06M13.71 13.71l1.06 1.06M14.77 5.23l-1.06 1.06M6.29 13.71l-1.06 1.06" />
+      </svg>
+    );
+  }
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
       <circle cx="10" cy="7" r="3" />
@@ -356,6 +364,7 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
     user.role === "ADMIN" &&
     (isNavItemActive(pathname, "/admin/tables") ||
       isNavItemActive(pathname, "/admin/staff") ||
+      isNavItemActive(pathname, "/admin/settings") ||
       isNavItemActive(pathname, "/kitchen"));
 
   return (
@@ -631,6 +640,20 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
               >
                 <NavItemIcon href="/admin/staff" />
                 <span>Staff Accounts</span>
+              </Link>
+
+              <Link
+                href="/admin/settings"
+                onClick={() => setMoreOpen(false)}
+                className={cn(
+                  "flex min-h-11 items-center gap-3 rounded-xl border border-lc-border px-3.5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-lc-primary",
+                  isNavItemActive(pathname, "/admin/settings")
+                    ? "border-lc-primary/30 bg-lc-primary-soft text-lc-primary"
+                    : "bg-lc-surface text-lc-text hover:bg-lc-surface-muted",
+                )}
+              >
+                <NavItemIcon href="/admin/settings" />
+                <span>Account Settings</span>
               </Link>
 
               {canAccessKitchen ? (
