@@ -355,6 +355,7 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
   const isMoreActive =
     user.role === "ADMIN" &&
     (isNavItemActive(pathname, "/admin/tables") ||
+      isNavItemActive(pathname, "/admin/staff") ||
       isNavItemActive(pathname, "/kitchen"));
 
   return (
@@ -616,6 +617,20 @@ export function StaffShell({ user, navItems, children }: StaffShellProps) {
               >
                 <NavItemIcon href="/admin/tables" />
                 <span>Tables &amp; QR</span>
+              </Link>
+
+              <Link
+                href="/admin/staff"
+                onClick={() => setMoreOpen(false)}
+                className={cn(
+                  "flex min-h-11 items-center gap-3 rounded-xl border border-lc-border px-3.5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-lc-primary",
+                  isNavItemActive(pathname, "/admin/staff")
+                    ? "border-lc-primary/30 bg-lc-primary-soft text-lc-primary"
+                    : "bg-lc-surface text-lc-text hover:bg-lc-surface-muted",
+                )}
+              >
+                <NavItemIcon href="/admin/staff" />
+                <span>Staff Accounts</span>
               </Link>
 
               {canAccessKitchen ? (

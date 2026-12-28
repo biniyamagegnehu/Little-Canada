@@ -52,6 +52,12 @@ const ADMIN_NAV_ITEMS: readonly StaffNavItem[] = [
     isAvailable: true,
     group: "Business",
   },
+  {
+    label: "Staff Accounts",
+    href: "/admin/staff",
+    isAvailable: true,
+    group: "Administration",
+  },
 ];
 
 const STAFF_NAV_ITEMS: readonly StaffNavItem[] = [
