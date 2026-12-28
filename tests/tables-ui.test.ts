@@ -46,6 +46,21 @@ describe("Phase 4.2 — Table & QR Management Frontend", () => {
     );
     assert.ok(tablesLayoutSrc.includes("ROLE_POLICIES.TABLES_AND_SESSIONS"));
     assert.deepEqual(ROLE_POLICIES.TABLES_AND_SESSIONS, ["ADMIN", "STAFF"]);
+    assert.deepEqual(ROLE_POLICIES.TABLES_MANAGEMENT, ["ADMIN"]);
+
+    const tablesPageSrc = readFileSync(
+      join(
+        process.cwd(),
+        "src",
+        "app",
+        "(staff)",
+        "admin",
+        "tables",
+        "page.tsx",
+      ),
+      "utf8",
+    );
+    assert.ok(tablesPageSrc.includes('canManageTables={user?.role === "ADMIN"}'));
   });
 
   it("validates table form inputs consistently with backend rules", () => {

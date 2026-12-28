@@ -246,9 +246,9 @@ describe("Phase 2.6 — Protected Staff Layouts & Role-Based Navigation", () => 
     );
 
     assert.ok(shellSource.includes('aria-current={active ? "page" : undefined}'));
-    assert.ok(shellSource.includes('aria-label="Mobile bottom navigation"'));
+    assert.ok(shellSource.includes('ariaLabel="Mobile bottom navigation"'));
     assert.ok(shellSource.includes('id="admin-more-sheet"'));
-    assert.ok(shellSource.includes('aria-label="Kitchen quick filters"'));
+    assert.ok(shellSource.includes('ariaLabel="Kitchen quick filters"'));
     assert.ok(shellSource.includes('aria-label="Tablet staff navigation"'));
     assert.ok(shellSource.includes("logoutStaff()"));
     assert.ok(shellSource.includes('router.replace("/login")'));

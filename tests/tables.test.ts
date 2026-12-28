@@ -124,7 +124,7 @@ describe("Phase 4.1 — Table & QR Management Backend", () => {
     const createRes2 = await createTablePost(
       makeRequest("/api/admin/tables", {
         method: "POST",
-        token: staffToken,
+        token: adminToken,
         body: { tableNumber: `T2-${suffix}` },
       }),
     );
@@ -164,7 +164,7 @@ describe("Phase 4.1 — Table & QR Management Backend", () => {
     const renameRes = await updateTablePatch(
       makeRequest(`/api/admin/tables/${t1.id}`, {
         method: "PATCH",
-        token: staffToken,
+        token: adminToken,
         body: { tableNumber: `Patio-${suffix}` },
       }),
       { params: Promise.resolve({ id: t1.id }) },
@@ -352,14 +352,37 @@ describe("Phase 4.1 — Table & QR Management Backend", () => {
     );
   });
 
-  it("enforces TABLES_AND_SESSIONS RBAC (ADMIN/STAFF allowed, KITCHEN/unauth denied) and CSRF protection", async () => {
+  it("enforces read-only table access for STAFF, full management for ADMIN, denies KITCHEN/unauth, and checks CSRF", async () => {
+    // Seed a table as ADMIN for read/mutation boundary checks
+    const seedRes = await createTablePost(
+      makeRequest("/api/admin/tables", {
+        method: "POST",
+        token: adminToken,
+        body: { tableNumber: `Rbac-${suffix}` },
+      }),
+    );
+    assert.equal(seedRes.status, 201);
+    const seedTable = (await seedRes.json()).data.table;
+    createdTableIds.push(seedTable.id);
+
     // Unauthenticated -> 401
     assert.equal(
       (await listTablesGet(makeRequest("/api/admin/tables"))).status,
       401,
     );
+    assert.equal(
+      (
+        await createTablePost(
+          makeRequest("/api/admin/tables", {
+            method: "POST",
+            body: { tableNumber: `Unauth-${suffix}` },
+          }),
+        )
+      ).status,
+      401,
+    );
 
-    // KITCHEN -> 403 even with spoofed x-user-role header
+    // KITCHEN -> 403 on all table endpoints even with spoofed x-user-role header
     assert.equal(
       (
         await listTablesGet(
@@ -373,23 +396,99 @@ describe("Phase 4.1 — Table & QR Management Backend", () => {
     );
     assert.equal(
       (
+        await getTableGet(
+          makeRequest(`/api/admin/tables/${seedTable.id}`, {
+            token: kitchenToken,
+          }),
+          { params: Promise.resolve({ id: seedTable.id }) },
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
         await createTablePost(
           makeRequest("/api/admin/tables", {
             method: "POST",
             token: kitchenToken,
             body: { tableNumber: `Kit-${suffix}` },
-            extraHeaders: { "x-user-role": "STAFF" },
+            extraHeaders: { "x-user-role": "ADMIN" },
           }),
         )
       ).status,
       403,
     );
 
-    // STAFF -> 200
+    // STAFF -> 200 on operational reads (list & detail)
     assert.equal(
       (await listTablesGet(makeRequest("/api/admin/tables", { token: staffToken })))
         .status,
       200,
+    );
+    assert.equal(
+      (
+        await getTableGet(
+          makeRequest(`/api/admin/tables/${seedTable.id}`, {
+            token: staffToken,
+          }),
+          { params: Promise.resolve({ id: seedTable.id }) },
+        )
+      ).status,
+      200,
+    );
+
+    // STAFF -> 403 on all table/QR management mutations (create, edit, deactivate, delete)
+    assert.equal(
+      (
+        await createTablePost(
+          makeRequest("/api/admin/tables", {
+            method: "POST",
+            token: staffToken,
+            body: { tableNumber: `StaffDenied-${suffix}` },
+            extraHeaders: { "x-user-role": "ADMIN" },
+          }),
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await updateTablePatch(
+          makeRequest(`/api/admin/tables/${seedTable.id}`, {
+            method: "PATCH",
+            token: staffToken,
+            body: { tableNumber: `StaffEdited-${suffix}` },
+            extraHeaders: { "x-user-role": "ADMIN" },
+          }),
+          { params: Promise.resolve({ id: seedTable.id }) },
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await updateTablePatch(
+          makeRequest(`/api/admin/tables/${seedTable.id}`, {
+            method: "PATCH",
+            token: staffToken,
+            body: { isActive: false },
+          }),
+          { params: Promise.resolve({ id: seedTable.id }) },
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await deleteTableDelete(
+          makeRequest(`/api/admin/tables/${seedTable.id}`, {
+            method: "DELETE",
+            token: staffToken,
+          }),
+          { params: Promise.resolve({ id: seedTable.id }) },
+        )
+      ).status,
+      403,
     );
 
     // Cross-origin state-changing request -> 403
