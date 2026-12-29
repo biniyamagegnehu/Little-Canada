@@ -16,7 +16,7 @@ export const metadata: Metadata = buildPublicPageMetadata({
   path: "/contact",
 });
 
-const CONTACT_HERO_IMAGE = "/images/brand/little-canada-contact-banner.webp";
+const CONTACT_HERO_IMAGE = "/images/gallery/toronto-montreal-wall.webp";
 const CONTACT_PROMO_IMAGE = "/images/gallery/little-canada-courtyard.webp";
 
 export default async function PublicContactPage() {

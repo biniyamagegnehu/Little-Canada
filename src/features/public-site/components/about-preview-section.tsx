@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PUBLIC_BUSINESS_CONFIG } from "@/lib/config/public-business";
 
 export const ABOUT_PREVIEW_IMAGES = {
-  counter: "/images/about/little-canada-counter.webp",
+  counter: "/images/gallery/cafe-interior-counter.webp",
   patio: "/images/about/little-canada-patio.webp",
   pizza: "/images/about/little-canada-pizza-table.webp",
 } as const;
