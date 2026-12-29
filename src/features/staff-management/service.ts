@@ -104,25 +104,39 @@ export async function listAdminStaff(
 
   const skip = (query.page - 1) * query.pageSize;
 
-  const [rows, filteredTotal, total, active, staffCount, kitchenCount] =
-    await Promise.all([
-      prismaClient.user.findMany({
-        where,
-        select: STAFF_SELECT,
-        orderBy: [{ createdAt: "desc" }],
-        skip,
-        take: query.pageSize,
-      }),
-      prismaClient.user.count({ where }),
-      prismaClient.user.count({
-        where: { role: { in: MANAGEABLE_ROLES } },
-      }),
-      prismaClient.user.count({
-        where: { role: { in: MANAGEABLE_ROLES }, isActive: true },
-      }),
-      prismaClient.user.count({ where: { role: "STAFF" } }),
-      prismaClient.user.count({ where: { role: "KITCHEN" } }),
-    ]);
+  const [rows, filteredTotal, statsGroups] = await Promise.all([
+    prismaClient.user.findMany({
+      where,
+      select: STAFF_SELECT,
+      orderBy: [{ createdAt: "desc" }],
+      skip,
+      take: query.pageSize,
+    }),
+    prismaClient.user.count({ where }),
+    prismaClient.user.groupBy({
+      by: ["role", "isActive"],
+      where: { role: { in: MANAGEABLE_ROLES } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  let total = 0;
+  let active = 0;
+  let staffCount = 0;
+  let kitchenCount = 0;
+
+  for (const group of statsGroups) {
+    const count = group._count._all;
+    total += count;
+    if (group.isActive) {
+      active += count;
+    }
+    if (group.role === "STAFF") {
+      staffCount += count;
+    } else if (group.role === "KITCHEN") {
+      kitchenCount += count;
+    }
+  }
 
   return {
     items: rows.map(toStaffDto),

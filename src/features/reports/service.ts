@@ -29,16 +29,11 @@ const ORDER_STATUSES: readonly OrderStatus[] = [
   "CANCELLED",
 ];
 
-interface DailyRevenueRow {
+interface PaymentByDayMethodRow {
   day: string;
-  paymentCount: bigint | number;
-  revenue: Prisma.Decimal | string;
-}
-
-interface PaymentMethodRow {
   method: PaymentMethod;
   paymentCount: bigint | number;
-  totalAmount: Prisma.Decimal | string;
+  revenue: Prisma.Decimal | string;
 }
 
 interface DailyOrderRow {
@@ -52,9 +47,10 @@ interface DailySessionCountRow {
   sessionCount: bigint | number;
 }
 
-interface ClosedSessionAggregateRow {
-  closedCount: bigint | number;
-  avgDurationMinutes: number | string | null;
+interface DailyClosedSessionRow {
+  day: string;
+  sessionCount: bigint | number;
+  totalDurationMinutes: number | string | null;
 }
 
 function toCount(value: bigint | number | null | undefined): number {
@@ -130,17 +126,16 @@ export async function getAdminReport(
   const calendarDates = enumerateCalendarDates(startDate, endDate);
 
   const [
-    dailyRevenueRows,
-    methodRows,
+    paymentByDayMethodRows,
     dailyOrderRows,
     dailyOpenedRows,
     dailyClosedRows,
-    closedAggregateRows,
     currentlyOpenCount,
   ] = await Promise.all([
-    prismaClient.$queryRaw<DailyRevenueRow[]>`
+    prismaClient.$queryRaw<PaymentByDayMethodRow[]>`
       SELECT
         TO_CHAR(("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}), 'YYYY-MM-DD') AS "day",
+        "method",
         COUNT(*)::bigint AS "paymentCount",
         COALESCE(SUM("amount"), 0) AS "revenue"
       FROM "payments"
@@ -148,20 +143,8 @@ export async function getAdminReport(
         AND "paidAt" IS NOT NULL
         AND "paidAt" >= ${utcStart}
         AND "paidAt" < ${utcEndExclusive}
-      GROUP BY 1
+      GROUP BY 1, "method"
       ORDER BY 1 ASC
-    `,
-    prismaClient.$queryRaw<PaymentMethodRow[]>`
-      SELECT
-        "method",
-        COUNT(*)::bigint AS "paymentCount",
-        COALESCE(SUM("amount"), 0) AS "totalAmount"
-      FROM "payments"
-      WHERE "status" = 'PAID'
-        AND "paidAt" IS NOT NULL
-        AND "paidAt" >= ${utcStart}
-        AND "paidAt" < ${utcEndExclusive}
-      GROUP BY "method"
     `,
     prismaClient.$queryRaw<DailyOrderRow[]>`
       SELECT
@@ -184,10 +167,11 @@ export async function getAdminReport(
       GROUP BY 1
       ORDER BY 1 ASC
     `,
-    prismaClient.$queryRaw<DailySessionCountRow[]>`
+    prismaClient.$queryRaw<DailyClosedSessionRow[]>`
       SELECT
         TO_CHAR(("closedAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}), 'YYYY-MM-DD') AS "day",
-        COUNT(*)::bigint AS "sessionCount"
+        COUNT(*)::bigint AS "sessionCount",
+        COALESCE(SUM(EXTRACT(EPOCH FROM ("closedAt" - "openedAt")) / 60.0), 0) AS "totalDurationMinutes"
       FROM "table_sessions"
       WHERE "status" = 'CLOSED'
         AND "closedAt" IS NOT NULL
@@ -196,33 +180,45 @@ export async function getAdminReport(
       GROUP BY 1
       ORDER BY 1 ASC
     `,
-    prismaClient.$queryRaw<ClosedSessionAggregateRow[]>`
-      SELECT
-        COUNT(*)::bigint AS "closedCount",
-        AVG(EXTRACT(EPOCH FROM ("closedAt" - "openedAt")) / 60.0) AS "avgDurationMinutes"
-      FROM "table_sessions"
-      WHERE "status" = 'CLOSED'
-        AND "closedAt" IS NOT NULL
-        AND "closedAt" >= ${utcStart}
-        AND "closedAt" < ${utcEndExclusive}
-    `,
     prismaClient.tableSession.count({
       where: { status: "OPEN" },
     }),
   ]);
 
-  // 1. Revenue & Daily Revenue
+  // 1. Revenue, Daily Revenue & Payment-Method Breakdown (single DB pass)
   const dailyRevenueMap = new Map<
     string,
     { paymentCount: number; revenue: Prisma.Decimal }
   >();
+  const methodMap = new Map<
+    PaymentMethod,
+    { paymentCount: number; totalAmount: Prisma.Decimal }
+  >();
   let totalRevenueDecimal = new Prisma.Decimal(0);
   let paidPaymentCount = 0;
 
-  for (const row of dailyRevenueRows) {
+  for (const row of paymentByDayMethodRows) {
     const count = toCount(row.paymentCount);
     const revenue = new Prisma.Decimal(row.revenue);
-    dailyRevenueMap.set(row.day, { paymentCount: count, revenue });
+
+    const existingDay = dailyRevenueMap.get(row.day) ?? {
+      paymentCount: 0,
+      revenue: new Prisma.Decimal(0),
+    };
+    dailyRevenueMap.set(row.day, {
+      paymentCount: existingDay.paymentCount + count,
+      revenue: existingDay.revenue.add(revenue),
+    });
+
+    const existingMethod = methodMap.get(row.method) ?? {
+      paymentCount: 0,
+      totalAmount: new Prisma.Decimal(0),
+    };
+    methodMap.set(row.method, {
+      paymentCount: existingMethod.paymentCount + count,
+      totalAmount: existingMethod.totalAmount.add(revenue),
+    });
+
     paidPaymentCount += count;
     totalRevenueDecimal = totalRevenueDecimal.add(revenue);
   }
@@ -245,17 +241,6 @@ export async function getAdminReport(
       : null;
 
   // 2. Payment-Method Breakdown
-  const methodMap = new Map<
-    PaymentMethod,
-    { paymentCount: number; totalAmount: Prisma.Decimal }
-  >();
-  for (const row of methodRows) {
-    methodMap.set(row.method, {
-      paymentCount: toCount(row.paymentCount),
-      totalAmount: new Prisma.Decimal(row.totalAmount),
-    });
-  }
-
   const paymentMethods: PaymentMethodSummaryDto[] = PAYMENT_METHODS.map(
     (method) => {
       const found = methodMap.get(method);
@@ -333,16 +318,18 @@ export async function getAdminReport(
   }
 
   const closedMap = new Map<string, number>();
+  let closedCount = 0;
+  let totalClosedDurationMinutes = 0;
   for (const row of dailyClosedRows) {
-    closedMap.set(row.day, toCount(row.sessionCount));
+    const count = toCount(row.sessionCount);
+    closedMap.set(row.day, count);
+    closedCount += count;
+    totalClosedDurationMinutes += Number(row.totalDurationMinutes ?? 0);
   }
 
-  const closedAggregate = closedAggregateRows[0];
-  const closedCount = toCount(closedAggregate?.closedCount);
-  const rawAvgDuration = closedAggregate?.avgDurationMinutes;
   const averageDurationMinutes =
-    closedCount > 0 && rawAvgDuration !== null && rawAvgDuration !== undefined
-      ? Number(Number(rawAvgDuration).toFixed(2))
+    closedCount > 0
+      ? Number((totalClosedDurationMinutes / closedCount).toFixed(2))
       : null;
 
   const dailySessions: DailySessionPointDto[] = calendarDates.map((date) => ({
