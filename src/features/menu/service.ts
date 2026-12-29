@@ -4,6 +4,10 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { CACHE_TAGS } from "@/lib/cache/public-cache";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
+import {
+  cleanupUnreferencedProductImage,
+  type ProductImageCleanupOptions,
+} from "@/features/menu/product-image-cleanup";
 import type {
   CreateCategoryInput,
   CreateProductInput,
@@ -358,61 +362,83 @@ export async function updateProduct(
   id: string,
   input: UpdateProductInput,
   prismaClient: PrismaClient = getPrismaClient(),
+  cleanupOptions?: Omit<ProductImageCleanupOptions, "prismaClient">,
 ): Promise<AdminProductDto> {
-  return prismaClient.$transaction(async (tx) => {
-    const existing = await tx.product.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!existing) {
-      throw new AppError("Product not found.", "NOT_FOUND", 404);
-    }
-
-    if (input.categoryId !== undefined) {
-      const category = await tx.category.findUnique({
-        where: { id: input.categoryId },
-        select: { id: true },
+  const { dto, previousImageUrl } = await prismaClient.$transaction(
+    async (tx) => {
+      const existing = await tx.product.findUnique({
+        where: { id },
+        select: { id: true, imageUrl: true },
       });
-      if (!category) {
-        throw new AppError("Target category not found.", "NOT_FOUND", 404);
+      if (!existing) {
+        throw new AppError("Product not found.", "NOT_FOUND", 404);
       }
-    }
 
-    const updated = await tx.product.update({
-      where: { id },
-      data: {
-        ...(input.categoryId !== undefined
-          ? { categoryId: input.categoryId }
-          : {}),
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.price !== undefined ? { price: input.price } : {}),
-        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-        ...(input.isAvailable !== undefined
-          ? { isAvailable: input.isAvailable }
-          : {}),
-        ...(input.sortOrder !== undefined
-          ? { sortOrder: input.sortOrder }
-          : {}),
-      },
-      include: { category: { select: { name: true } } },
+      if (input.categoryId !== undefined) {
+        const category = await tx.category.findUnique({
+          where: { id: input.categoryId },
+          select: { id: true },
+        });
+        if (!category) {
+          throw new AppError("Target category not found.", "NOT_FOUND", 404);
+        }
+      }
+
+      const updated = await tx.product.update({
+        where: { id },
+        data: {
+          ...(input.categoryId !== undefined
+            ? { categoryId: input.categoryId }
+            : {}),
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+          ...(input.price !== undefined ? { price: input.price } : {}),
+          ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(input.isAvailable !== undefined
+            ? { isAvailable: input.isAvailable }
+            : {}),
+          ...(input.sortOrder !== undefined
+            ? { sortOrder: input.sortOrder }
+            : {}),
+        },
+        include: { category: { select: { name: true } } },
+      });
+
+      return { dto: mapProduct(updated), previousImageUrl: existing.imageUrl };
+    },
+  );
+
+  // Clean up old local image only AFTER the DB transaction commits and URL changed
+  if (
+    input.imageUrl !== undefined &&
+    previousImageUrl &&
+    previousImageUrl !== dto.imageUrl
+  ) {
+    await cleanupUnreferencedProductImage(previousImageUrl, {
+      ...cleanupOptions,
+      prismaClient,
     });
+  }
 
-    return mapProduct(updated);
-  });
+  return dto;
 }
 
 export async function deleteProduct(
   id: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  cleanupOptions?: Omit<ProductImageCleanupOptions, "prismaClient">,
 ): Promise<{ id: string; deleted: true }> {
-  return prismaClient.$transaction(async (tx) => {
+  const { previousImageUrl } = await prismaClient.$transaction(async (tx) => {
     const existing = await tx.product.findUnique({
       where: { id },
-      select: { id: true, _count: { select: { orderItems: true } } },
+      select: {
+        id: true,
+        imageUrl: true,
+        _count: { select: { orderItems: true } },
+      },
     });
 
     if (!existing) {
@@ -428,8 +454,17 @@ export async function deleteProduct(
     }
 
     await tx.product.delete({ where: { id } });
-    return { id, deleted: true };
+    return { previousImageUrl: existing.imageUrl };
   });
+
+  if (previousImageUrl) {
+    await cleanupUnreferencedProductImage(previousImageUrl, {
+      ...cleanupOptions,
+      prismaClient,
+    });
+  }
+
+  return { id, deleted: true };
 }
 
 // =============================================================================

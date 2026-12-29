@@ -1,8 +1,9 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { AppError } from "@/lib/errors/app-error";
+import {
+  getProductImageStorage,
+  type ProductImageStorageAdapter,
+} from "@/features/menu/storage/product-image-storage";
 
 export const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -66,12 +67,19 @@ function matchesImageMagicBytes(
 }
 
 /**
- * Validates and persists an uploaded product image to `public/uploads/products/`
- * for local development. Isolated behind this helper so Cloudflare R2 storage
- * can replace the persistence step later without changing callers.
+ * Validates an uploaded product image (MIME allowlist, size limit, magic bytes)
+ * and persists it through the environment-aware storage adapter:
+ * - Development / Test: local filesystem (`public/uploads/products/`).
+ * - Production: Cloudflare R2 (`products/` prefix; fails explicitly if unavailable).
+ *
+ * Image compression note: `sharp` is intentionally not invoked here because
+ * native Node.js addons cannot run inside Cloudflare Workers (10 ms CPU budget).
+ * Original validated bytes are preserved; browser-side WebP conversion before
+ * upload is documented as the recommended follow-up.
  */
 export async function saveProductImageFile(
   file: File,
+  storageAdapter?: ProductImageStorageAdapter,
 ): Promise<{ imageUrl: string }> {
   if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.type as AllowedMimeType)) {
     throw new AppError(
@@ -94,9 +102,9 @@ export async function saveProductImageFile(
   }
 
   const mimeType = file.type as AllowedMimeType;
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const bytes = new Uint8Array(await file.arrayBuffer());
 
-  if (!matchesImageMagicBytes(buffer, mimeType)) {
+  if (!matchesImageMagicBytes(bytes, mimeType)) {
     throw new AppError(
       "File content does not match the declared image type.",
       "BAD_REQUEST",
@@ -104,11 +112,12 @@ export async function saveProductImageFile(
     );
   }
 
-  const ext = EXTENSION_BY_MIME[mimeType];
-  const filename = `${randomUUID()}.${ext}`;
-  const uploadDir = join(process.cwd(), "public", "uploads", "products");
-  await mkdir(uploadDir, { recursive: true });
-  await writeFile(join(uploadDir, filename), buffer);
+  const storage = storageAdapter ?? getProductImageStorage();
+  const result = await storage.uploadImage({
+    bytes,
+    contentType: mimeType,
+    extension: EXTENSION_BY_MIME[mimeType],
+  });
 
-  return { imageUrl: `/uploads/products/${filename}` };
+  return { imageUrl: result.imageUrl };
 }
