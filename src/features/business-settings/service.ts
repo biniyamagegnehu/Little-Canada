@@ -1,5 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { CACHE_TAGS } from "@/lib/cache/public-cache";
 import { getPrismaClient } from "@/lib/db/prisma";
 import {
   DEFAULT_BUSINESS_SETTINGS,
@@ -130,12 +132,42 @@ export async function getOrSeedBusinessSettings(
   return toDto(created);
 }
 
+function isNextCacheUnavailableError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.message.includes("cacheTag()") ||
+    error.message.includes("cacheLife()") ||
+    error.message.includes("static generation store") ||
+    error.message.includes("workUnitAsyncStorage")
+  );
+}
+
+async function getCachedPublicBusinessSettings(): Promise<PublicBusinessSettingsDto> {
+  "use cache";
+  cacheTag(CACHE_TAGS.PUBLIC_BUSINESS_SETTINGS);
+  cacheLife("hours");
+
+  const dto = await getOrSeedBusinessSettings(getPrismaClient());
+  return toPublicDto(dto);
+}
+
 export async function getPublicBusinessSettings(
-  prismaClient: PrismaClient = getPrismaClient(),
+  prismaClient?: PrismaClient,
 ): Promise<PublicBusinessSettingsDto> {
   try {
-    const dto = await getOrSeedBusinessSettings(prismaClient);
-    return toPublicDto(dto);
+    if (prismaClient) {
+      const dto = await getOrSeedBusinessSettings(prismaClient);
+      return toPublicDto(dto);
+    }
+    try {
+      return await getCachedPublicBusinessSettings();
+    } catch (cacheError) {
+      if (isNextCacheUnavailableError(cacheError)) {
+        const dto = await getOrSeedBusinessSettings(getPrismaClient());
+        return toPublicDto(dto);
+      }
+      throw cacheError;
+    }
   } catch {
     return DEFAULT_BUSINESS_SETTINGS;
   }

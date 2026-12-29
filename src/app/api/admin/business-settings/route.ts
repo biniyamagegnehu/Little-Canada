@@ -1,5 +1,5 @@
-import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
+import { invalidatePublicBusinessSettingsCache } from "@/lib/cache/public-cache";
 import {
   handleApiError,
   jsonSuccess,
@@ -14,14 +14,6 @@ import {
   getOrSeedBusinessSettings,
   updateBusinessSettings,
 } from "@/features/business-settings/service";
-
-const PUBLIC_PATHS_TO_REVALIDATE = [
-  "/",
-  "/menu",
-  "/about",
-  "/gallery",
-  "/contact",
-] as const;
 
 export async function GET(request: NextRequest) {
   try {
@@ -44,13 +36,7 @@ export async function PATCH(request: NextRequest) {
     const input = parseWithSchema(updateBusinessSettingsSchema, body);
     const settings = await updateBusinessSettings(input, actor.id);
 
-    try {
-      for (const path of PUBLIC_PATHS_TO_REVALIDATE) {
-        revalidatePath(path);
-      }
-    } catch {
-      // No Next.js static generation store when invoked outside Next runtime (e.g. node:test)
-    }
+    invalidatePublicBusinessSettingsCache();
 
     return jsonSuccess({ settings }, 200);
   } catch (error) {

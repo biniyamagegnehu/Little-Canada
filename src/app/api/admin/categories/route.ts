@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { invalidatePublicMenuCache } from "@/lib/cache/public-cache";
 import {
   handleApiError,
   jsonSuccess,
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
     const body = await parseJsonBody(request);
     const input = parseWithSchema(createCategorySchema, body);
     const category = await createCategory(input);
+    invalidatePublicMenuCache();
 
     return jsonSuccess({ category }, 201);
   } catch (error) {

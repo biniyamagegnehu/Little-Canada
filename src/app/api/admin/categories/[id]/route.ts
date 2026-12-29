@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { invalidatePublicMenuCache } from "@/lib/cache/public-cache";
 import {
   handleApiError,
   jsonSuccess,
@@ -45,6 +46,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const body = await parseJsonBody(request);
     const input = parseWithSchema(updateCategorySchema, body);
     const category = await updateCategory(id, input);
+    invalidatePublicMenuCache();
 
     return jsonSuccess({ category }, 200);
   } catch (error) {
@@ -60,6 +62,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     const { id: rawId } = await context.params;
     const id = parseWithSchema(idParamSchema, rawId);
     const result = await deleteCategory(id);
+    invalidatePublicMenuCache();
 
     return jsonSuccess(result, 200);
   } catch (error) {

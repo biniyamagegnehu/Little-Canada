@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { invalidatePublicMenuCache } from "@/lib/cache/public-cache";
 import {
   handleApiError,
   jsonSuccess,
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
     const body = await parseJsonBody(request);
     const input = parseWithSchema(createProductSchema, body);
     const product = await createProduct(input);
+    invalidatePublicMenuCache();
 
     return jsonSuccess({ product }, 201);
   } catch (error) {

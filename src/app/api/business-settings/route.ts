@@ -5,7 +5,10 @@ export async function GET() {
   try {
     const settings = await getPublicBusinessSettings();
     const response = jsonSuccess({ settings }, 200);
-    response.headers.set("Cache-Control", "no-store");
+    response.headers.set(
+      "Cache-Control",
+      "public, s-maxage=120, stale-while-revalidate=600",
+    );
     return response;
   } catch (error) {
     return handleApiError(error);

@@ -1,5 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { CACHE_TAGS } from "@/lib/cache/public-cache";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
 import type {
@@ -434,8 +436,8 @@ export async function deleteProduct(
 // Public Menu (Customer-Facing)
 // =============================================================================
 
-export async function getPublicMenu(
-  prismaClient: PrismaClient = getPrismaClient(),
+async function fetchPublicMenuFromDb(
+  prismaClient: PrismaClient,
 ): Promise<PublicMenuDto> {
   const categories = await prismaClient.category.findMany({
     where: { isActive: true },
@@ -478,4 +480,38 @@ export async function getPublicMenu(
       })),
     })),
   };
+}
+
+function isNextCacheUnavailableError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.message.includes("cacheTag()") ||
+    error.message.includes("cacheLife()") ||
+    error.message.includes("static generation store") ||
+    error.message.includes("workUnitAsyncStorage")
+  );
+}
+
+async function getCachedPublicMenu(): Promise<PublicMenuDto> {
+  "use cache";
+  cacheTag(CACHE_TAGS.PUBLIC_MENU);
+  cacheLife("minutes");
+
+  return fetchPublicMenuFromDb(getPrismaClient());
+}
+
+export async function getPublicMenu(
+  prismaClient?: PrismaClient,
+): Promise<PublicMenuDto> {
+  if (prismaClient) {
+    return fetchPublicMenuFromDb(prismaClient);
+  }
+  try {
+    return await getCachedPublicMenu();
+  } catch (error) {
+    if (isNextCacheUnavailableError(error)) {
+      return fetchPublicMenuFromDb(getPrismaClient());
+    }
+    throw error;
+  }
 }
