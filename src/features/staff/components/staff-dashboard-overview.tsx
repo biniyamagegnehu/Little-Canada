@@ -46,7 +46,7 @@ export function StaffDashboardOverview({
     void (async () => {
       const [sessionsRes, tablesRes] = await Promise.all([
         fetchAdminTableSessions({ status: "OPEN", page: 1, pageSize: 100 }),
-        fetchAdminTables({ isActive: "true", page: 1, pageSize: 100 }),
+        fetchAdminTables({ isActive: "true", page: 1, pageSize: 1 }),
       ]);
 
       if (cancelled) return;

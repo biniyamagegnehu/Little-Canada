@@ -197,7 +197,7 @@ export function KitchenDashboard({
       const visible = document.visibilityState === "visible";
       setIsTabVisible(visible);
       if (visible) {
-        void loadFullQueue(false);
+        void pollIncremental();
       }
     };
 
@@ -205,7 +205,7 @@ export function KitchenDashboard({
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [loadFullQueue]);
+  }, [pollIncremental]);
 
   // 10-second kitchen polling interval
   useEffect(() => {

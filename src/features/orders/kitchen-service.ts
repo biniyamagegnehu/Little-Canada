@@ -180,6 +180,28 @@ export async function listKitchenOrders(
   const skip = (query.page - 1) * query.limit;
   const serverTime = new Date().toISOString();
 
+  // Incremental delta polls (`updatedAfter`) do not need a total count scan.
+  if (query.updatedAfter) {
+    const rows = await prismaClient.order.findMany({
+      where,
+      skip,
+      take: query.limit,
+      orderBy: [{ createdAt: query.sort }, { id: "asc" }],
+      select: KITCHEN_ORDER_SELECT,
+    });
+
+    return {
+      items: rows.map(mapKitchenOrder),
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total: rows.length,
+        totalPages: 1,
+      },
+      serverTime,
+    };
+  }
+
   const [total, rows] = await Promise.all([
     prismaClient.order.count({ where }),
     prismaClient.order.findMany({
