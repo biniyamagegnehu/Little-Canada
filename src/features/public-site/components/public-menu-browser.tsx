@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { formatEtb } from "@/lib/utils/currency";
 import type { PublicMenuCategoryDto } from "@/features/menu/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -207,7 +208,7 @@ export function PublicMenuBrowser({ categories }: PublicMenuBrowserProps) {
                             {product.name}
                           </h3>
                           <span className="shrink-0 text-base font-bold text-lc-primary">
-                            ${product.price}
+                            {formatEtb(product.price)}
                           </span>
                         </div>
                         {product.description ? (

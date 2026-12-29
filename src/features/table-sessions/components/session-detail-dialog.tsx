@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEtb } from "@/lib/utils/currency";
+
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -168,7 +170,7 @@ export function SessionDetailDialog({
                   <div>
                     <p className="text-xs text-lc-text-secondary">Amount</p>
                     <p className="font-semibold text-lc-text">
-                      ${detail.payment.amount}
+                      {formatEtb(detail.payment.amount)}
                     </p>
                   </div>
                   <div>

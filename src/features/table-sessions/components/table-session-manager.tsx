@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEtb } from "@/lib/utils/currency";
+
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -277,7 +279,7 @@ export function TableSessionManager() {
                           />
                           {session.payment ? (
                             <span className="text-xs font-semibold text-lc-text">
-                              ${session.payment.amount}
+                              {formatEtb(session.payment.amount)}
                             </span>
                           ) : null}
                         </div>
@@ -372,7 +374,7 @@ export function TableSessionManager() {
                       <dt className="font-medium">Orders / Amount</dt>
                       <dd className="text-lc-text">
                         {session.orderCount} order(s)
-                        {session.payment ? ` • $${session.payment.amount}` : ""}
+                        {session.payment ? ` • ${formatEtb(session.payment.amount)}` : ""}
                       </dd>
                     </div>
                   </dl>
@@ -480,7 +482,7 @@ export function TableSessionManager() {
         onClose={() => setBillSessionId(null)}
         onPaymentRecorded={({ payment, bill }) => {
           setFeedback(
-            `Recorded $${payment.amount} (${formatPaymentMethodLabel(payment.method)}) payment for ${bill.tableNumber}.`,
+            `Recorded ${formatEtb(payment.amount)} (${formatPaymentMethodLabel(payment.method)}) payment for ${bill.tableNumber}.`,
           );
           setDetailReloadKey((k) => k + 1);
           triggerRefresh();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatEtb } from "@/lib/utils/currency";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -66,7 +67,7 @@ export function ProductDetailSheet({
               {product.name}
             </h2>
             <p className="mt-1 text-base font-bold text-lc-primary">
-              ${product.price}
+              {formatEtb(product.price)}
             </p>
           </div>
           <button
@@ -155,8 +156,8 @@ export function ProductDetailSheet({
               }}
             >
               {currentCartQuantity > 0
-                ? `Update Cart • $${lineTotal}`
-                : `Add to Order • $${lineTotal}`}
+                ? `Update Cart • ${formatEtb(lineTotal)}`
+                : `Add to Order • ${formatEtb(lineTotal)}`}
             </Button>
           </div>
         ) : (

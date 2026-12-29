@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { formatEtb } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/button";
 import { formatCustomerDateTime } from "@/features/orders/customer-client";
 import type { CustomerOrderDto } from "@/features/orders/types";
@@ -88,11 +89,11 @@ export function OrderConfirmationView({
                     {item.quantity} × {item.productName}
                   </p>
                   <p className="text-xs text-lc-text-secondary">
-                    ${item.unitPrice} each
+                    {formatEtb(item.unitPrice)} each
                   </p>
                 </div>
                 <span className="font-semibold text-lc-text">
-                  ${item.lineTotal}
+                  {formatEtb(item.lineTotal)}
                 </span>
               </li>
             ))}
@@ -106,7 +107,7 @@ export function OrderConfirmationView({
 
           <div className="flex items-center justify-between border-t border-lc-border pt-3 text-base font-bold text-lc-text">
             <span>Final Order Total</span>
-            <span>${order.totalAmount}</span>
+            <span>{formatEtb(order.totalAmount)}</span>
           </div>
         </div>
 

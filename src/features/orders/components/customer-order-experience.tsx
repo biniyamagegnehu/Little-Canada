@@ -8,6 +8,7 @@ import {
 } from "@/components/shared/mobile-bottom-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatEtb } from "@/lib/utils/currency";
 import { CustomerOrderTracker } from "@/features/orders/components/customer-order-tracker";
 import { OrderConfirmationView } from "@/features/orders/components/order-confirmation-view";
 import { OrderReviewDialog } from "@/features/orders/components/order-review-dialog";
@@ -592,7 +593,7 @@ export function CustomerOrderExperience({
                                       {product.name}
                                     </h3>
                                     <span className="shrink-0 text-sm font-bold text-lc-primary">
-                                      ${product.price}
+                                      {formatEtb(product.price)}
                                     </span>
                                   </div>
                                   {product.description ? (
@@ -689,7 +690,7 @@ export function CustomerOrderExperience({
                 {totalItems} item(s) • Estimated
               </p>
               <p className="text-base font-bold text-lc-text">
-                ${estimatedTotal}
+                {formatEtb(estimatedTotal)}
               </p>
             </div>
             <Button

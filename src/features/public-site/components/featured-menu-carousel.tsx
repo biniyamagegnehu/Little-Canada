@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatEtb } from "@/lib/utils/currency";
 import { FEATURED_MENU_CONFIG } from "@/lib/config/public-featured-menu";
 import { cn } from "@/lib/utils/cn";
 
@@ -259,7 +260,7 @@ export function FeaturedMenuCarousel({ items }: FeaturedMenuCarouselProps) {
                     </h3>
                   </div>
                   <span className="shrink-0 text-base font-bold text-lc-primary sm:text-lg">
-                    ${item.price}
+                    {formatEtb(item.price)}
                   </span>
                 </div>
 

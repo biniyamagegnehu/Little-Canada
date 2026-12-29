@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatEtb, formatEtbCompact } from "@/lib/utils/currency";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   formatReportCalendarDate,
@@ -27,7 +28,7 @@ export function DailyRevenueChart({
     return (
       <EmptyState
         title="No recorded PAID revenue in this period"
-        description={`Total recorded revenue is $${totalRevenue}. Daily revenue bars appear once PAID payments are recorded within the selected date range.`}
+        description={`Total recorded revenue is ${formatEtb(totalRevenue)}. Daily revenue bars appear once PAID payments are recorded within the selected date range.`}
       />
     );
   }
@@ -70,7 +71,7 @@ export function DailyRevenueChart({
       <div className="w-full">
         <svg
           role="img"
-          aria-label={`Daily recorded PAID revenue chart totaling $${totalRevenue}`}
+          aria-label={`Daily recorded PAID revenue chart totaling ${formatEtb(totalRevenue)}`}
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           preserveAspectRatio="xMidYMid meet"
           className="h-52 w-full sm:h-60"
@@ -93,7 +94,7 @@ export function DailyRevenueChart({
                 fontSize="10"
                 fill="var(--lc-text-secondary)"
               >
-                ${tick.value}
+                {formatEtbCompact(Number(tick.value))}
               </text>
             </g>
           ))}
@@ -126,7 +127,7 @@ export function DailyRevenueChart({
                       : "var(--lc-border)"
                   }
                   tabIndex={0}
-                  aria-label={`${point.date}: $${point.revenue} from ${point.paymentCount} payment(s)`}
+                  aria-label={`${point.date}: ${formatEtb(point.revenue)} from ${point.paymentCount} payment(s)`}
                   onMouseEnter={() => setHoveredIndex(index)}
                   onMouseLeave={() => setHoveredIndex(null)}
                   onFocus={() => setHoveredIndex(index)}
@@ -134,7 +135,7 @@ export function DailyRevenueChart({
                   className="cursor-pointer outline-none focus-visible:opacity-90"
                 >
                   <title>
-                    {`${formatReportCalendarDate(point.date)}: $${point.revenue} (${point.paymentCount} payment${point.paymentCount === 1 ? "" : "s"})`}
+                    {`${formatReportCalendarDate(point.date)}: ${formatEtb(point.revenue)} (${point.paymentCount} payment${point.paymentCount === 1 ? "" : "s"})`}
                   </title>
                 </rect>
 

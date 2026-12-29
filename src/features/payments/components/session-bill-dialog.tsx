@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatEtb } from "@/lib/utils/currency";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -207,7 +208,7 @@ export function SessionBillDialog({
       setFieldErrors({});
       setBill(result.data.bill);
       setSuccessMessage(
-        `Payment of $${result.data.payment.amount} (${formatPaymentMethodLabel(result.data.payment.method)}) recorded as PAID.`,
+        `Payment of ${formatEtb(result.data.payment.amount)} (${formatPaymentMethodLabel(result.data.payment.method)}) recorded as PAID.`,
       );
       onPaymentRecorded?.(result.data);
     } finally {
@@ -297,7 +298,7 @@ export function SessionBillDialog({
                   Total Amount Due
                 </p>
                 <p className="mt-1 text-2xl font-bold text-lc-text">
-                  ${bill.totalAmountDue}
+                  {formatEtb(bill.totalAmountDue)}
                 </p>
                 <p className="mt-0.5 text-xs text-lc-text-secondary">
                   {bill.payableOrderCount} payable order(s)
@@ -312,7 +313,7 @@ export function SessionBillDialog({
                 </p>
                 <p className="mt-1 text-sm font-semibold text-lc-text">
                   {bill.payment
-                    ? `Paid ($${bill.payment.amount})`
+                    ? `Paid (${formatEtb(bill.payment.amount)})`
                     : bill.canRecordPayment
                       ? "Ready to record full payment"
                       : bill.sessionStatus === "CLOSED"
@@ -376,7 +377,7 @@ export function SessionBillDialog({
                               : "text-lc-text-secondary line-through"
                           }`}
                         >
-                          ${order.totalAmount}
+                          {formatEtb(order.totalAmount)}
                         </span>
                       </div>
 
@@ -406,10 +407,10 @@ export function SessionBillDialog({
                                   {item.quantity}
                                 </td>
                                 <td className="py-1.5 px-2 text-right text-lc-text-secondary">
-                                  ${item.unitPrice}
+                                  {formatEtb(item.unitPrice)}
                                 </td>
                                 <td className="py-1.5 pl-2 text-right font-semibold">
-                                  ${item.lineTotal}
+                                  {formatEtb(item.lineTotal)}
                                 </td>
                               </tr>
                             ))}
@@ -441,7 +442,7 @@ export function SessionBillDialog({
                   <div>
                     <dt className="text-xs text-lc-text-secondary">Amount</dt>
                     <dd className="font-bold text-lc-text">
-                      ${bill.payment.amount}
+                      {formatEtb(bill.payment.amount)}
                     </dd>
                   </div>
                   <div>
@@ -483,7 +484,7 @@ export function SessionBillDialog({
                   <p className="mt-1 text-xs text-lc-text-secondary">
                     Confirm that the customer has already paid{" "}
                     <strong className="text-lc-text">
-                      ${bill.totalAmountDue}
+                      {formatEtb(bill.totalAmountDue)}
                     </strong>{" "}
                     at the café. Recording payment logs staff confirmation only
                     and does not charge a card or online gateway.
@@ -580,7 +581,7 @@ export function SessionBillDialog({
                       </p>
                       <p className="text-xs text-lc-warning">
                         You are recording a single full payment of{" "}
-                        <strong>${bill.totalAmountDue}</strong> via{" "}
+                        <strong>{formatEtb(bill.totalAmountDue)}</strong> via{" "}
                         <strong>{formatPaymentMethodLabel(method)}</strong>
                         {reference.trim()
                           ? ` (Ref: ${reference.trim()})`
@@ -618,7 +619,7 @@ export function SessionBillDialog({
                         disabled={isSubmitting}
                         className="h-11 w-full sm:h-10 sm:w-auto"
                       >
-                        Record Full Payment (${bill.totalAmountDue})
+                        Record Full Payment ({formatEtb(bill.totalAmountDue)})
                       </Button>
                     </div>
                   )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatEtb } from "@/lib/utils/currency";
 import { BrandWordmark } from "@/components/shared/brand-wordmark";
 import {
   MobileBottomNav,
@@ -349,7 +350,7 @@ export function CustomerOrderTracker({
               </ul>
               <div className="flex items-center justify-between pt-2 text-base font-bold text-lc-text">
                 <span>Order Total</span>
-                <span>${order.totalAmount}</span>
+                <span>{formatEtb(order.totalAmount)}</span>
               </div>
             </div>
 

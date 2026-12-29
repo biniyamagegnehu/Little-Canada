@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEtb } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -83,8 +84,8 @@ export function OrderReviewDialog({
             <p className="font-semibold">Menu Updated Before Submission</p>
             {priceChanges.map((change) => (
               <p key={change.productId}>
-                • {change.productName} price updated from ${change.oldPrice} to{" "}
-                ${change.newPrice}.
+                • {change.productName} price updated from {formatEtb(change.oldPrice)} to{" "}
+                {formatEtb(change.newPrice)}.
               </p>
             ))}
             {removedUnavailable.length > 0 ? (
@@ -121,11 +122,11 @@ export function OrderReviewDialog({
                         {item.productName}
                       </p>
                       <p className="text-xs text-lc-text-secondary">
-                        ${item.unitPrice} each
+                        {formatEtb(item.unitPrice)} each
                       </p>
                     </div>
                     <span className="text-sm font-bold text-lc-text">
-                      ${calculateCartItemSubtotal(item)}
+                      {formatEtb(calculateCartItemSubtotal(item))}
                     </span>
                   </div>
 
@@ -195,7 +196,7 @@ export function OrderReviewDialog({
             <div className="space-y-1.5 rounded-xl border border-lc-border bg-lc-surface-elevated p-3.5 text-sm">
               <div className="flex items-center justify-between font-bold text-lc-text">
                 <span>Estimated Total</span>
-                <span>${estimatedTotal}</span>
+                <span>{formatEtb(estimatedTotal)}</span>
               </div>
               <p className="text-xs text-lc-text-secondary">
                 Your order will be sent directly to the kitchen. Payment is

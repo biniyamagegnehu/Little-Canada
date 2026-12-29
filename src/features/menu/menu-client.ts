@@ -6,6 +6,7 @@ import {
   type UpdateCategoryInput,
   type UpdateProductInput,
 } from "@/features/menu/schemas";
+import { formatEtb } from "@/lib/utils/currency";
 import type {
   AdminCategoryDto,
   AdminProductDto,
@@ -41,11 +42,7 @@ interface RawApiResponse<T> {
 }
 
 export function formatCurrency(price: string | number): string {
-  const numeric = typeof price === "number" ? price : Number(price);
-  if (!Number.isFinite(numeric)) {
-    return "$0.00";
-  }
-  return `$${numeric.toFixed(2)}`;
+  return formatEtb(price);
 }
 
 async function requestJson<T>(

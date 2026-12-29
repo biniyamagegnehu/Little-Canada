@@ -1,4 +1,5 @@
 import { formatPaymentMethodLabel } from "@/features/payments/payment-client";
+import { formatEtb } from "@/lib/utils/currency";
 import type { AdminReportDto, ReportPreset } from "@/features/reports/types";
 
 export const MAX_REPORT_RANGE_DAYS = 366;
@@ -129,7 +130,7 @@ export function buildReportsQueryUrl(filter: ReportFilter): string {
 
 export function formatReportCurrency(amount: string | null): string {
   if (amount === null) return "—";
-  return `$${amount}`;
+  return formatEtb(amount);
 }
 
 export function formatReportDuration(minutes: number | null): string {
