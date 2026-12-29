@@ -75,7 +75,9 @@ export default function PublicHomePage() {
       </Suspense>
       <AboutPreviewSection />
       <GalleryPreviewSection />
-      <ContactHoursSection />
+      <Suspense fallback={null}>
+        <ContactHoursSection />
+      </Suspense>
     </>
   );
 }

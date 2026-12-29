@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { PublicFooter } from "@/features/public-site/components/public-footer";
 import { PublicMobileBottomNav } from "@/features/public-site/components/public-mobile-bottom-nav";
 import { PublicNavbar } from "@/features/public-site/components/public-navbar";
@@ -32,7 +32,9 @@ export default function PublicSiteLayout({
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {children}
       </main>
-      <PublicFooter />
+      <Suspense fallback={null}>
+        <PublicFooter />
+      </Suspense>
       <PublicMobileBottomNav />
     </div>
   );
