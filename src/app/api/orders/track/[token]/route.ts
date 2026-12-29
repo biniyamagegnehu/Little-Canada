@@ -1,5 +1,9 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonSuccess } from "@/lib/utils/api-response";
+import {
+  applyNoCacheHeaders,
+  handleApiError,
+  jsonSuccess,
+} from "@/lib/utils/api-response";
 import { parseWithSchema } from "@/lib/validations/common";
 import { trackingTokenParamSchema } from "@/features/orders/schemas";
 import { trackCustomerOrderByToken } from "@/features/orders/kitchen-service";
@@ -14,8 +18,8 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     const token = parseWithSchema(trackingTokenParamSchema, rawToken);
     const order = await trackCustomerOrderByToken(token);
 
-    return jsonSuccess({ order }, 200);
+    return applyNoCacheHeaders(jsonSuccess({ order }, 200));
   } catch (error) {
-    return handleApiError(error);
+    return applyNoCacheHeaders(handleApiError(error));
   }
 }
