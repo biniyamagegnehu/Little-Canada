@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,6 +77,7 @@ export function ProductManager() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Form state
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -143,6 +145,18 @@ export function ProductManager() {
     };
   }, [search, categoryFilter, availabilityFilter, activeFilter, page, refreshKey]);
 
+  function startCreate() {
+    setEditingId(null);
+    setForm({
+      ...EMPTY_FORM,
+      categoryId: categories[0]?.id ?? "",
+    });
+    setFieldErrors({});
+    setFormError(null);
+    setImageUploadError(null);
+    setFormOpen(true);
+  }
+
   function startEdit(product: AdminProductDto) {
     setEditingId(product.id);
     setForm({
@@ -158,6 +172,7 @@ export function ProductManager() {
     setFieldErrors({});
     setFormError(null);
     setImageUploadError(null);
+    setFormOpen(true);
   }
 
   function resetForm() {
@@ -169,6 +184,7 @@ export function ProductManager() {
     setFieldErrors({});
     setFormError(null);
     setImageUploadError(null);
+    setFormOpen(false);
   }
 
   async function handleImageFileChange(
@@ -285,250 +301,22 @@ export function ProductManager() {
           title="Products"
           description="Manage menu items, prices, stock availability, and visibility."
           actions={
-            <Link href="/admin/menu/categories">
-              <Button type="button" variant="secondary" className="h-10">
-                Go to Categories
+            <div className="flex flex-wrap gap-2">
+              <Link href="/admin/menu/categories">
+                <Button type="button" variant="secondary" className="h-10">
+                  Go to Categories
+                </Button>
+              </Link>
+              <Button type="button" onClick={startCreate} className="h-10">
+                Add Product
               </Button>
-            </Link>
+            </div>
           }
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Create / Edit Product Form */}
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="h-fit space-y-4 rounded-2xl border border-lc-border bg-lc-surface p-5 shadow-sm sm:p-6"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-lc-text">
-              {editingId ? "Edit Product" : "New Product"}
-            </h2>
-            {editingId ? (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="text-xs font-medium text-lc-text-secondary hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary"
-              >
-                Cancel edit
-              </button>
-            ) : null}
-          </div>
-
-          {formError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-sm font-medium text-lc-danger"
-            >
-              {formError}
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="prod-category">Category</Label>
-            <Select
-              id="prod-category"
-              value={form.categoryId}
-              onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-              disabled={isSubmitting || categories.length === 0}
-              hasError={Boolean(fieldErrors.categoryId)}
-            >
-              {categories.length === 0 ? (
-                <option value="">No categories available</option>
-              ) : (
-                categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                    {cat.isActive ? "" : " (Inactive)"}
-                  </option>
-                ))
-              )}
-            </Select>
-            {fieldErrors.categoryId ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.categoryId}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="prod-name">Name</Label>
-            <Input
-              id="prod-name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. Maple Bacon Burger"
-              hasError={Boolean(fieldErrors.name)}
-              disabled={isSubmitting}
-              required
-            />
-            {fieldErrors.name ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.name}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="prod-price">Price</Label>
-              <Input
-                id="prod-price"
-                type="text"
-                inputMode="decimal"
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })}
-                placeholder="14.50"
-                hasError={Boolean(fieldErrors.price)}
-                disabled={isSubmitting}
-                required
-              />
-              {fieldErrors.price ? (
-                <p role="alert" className="text-xs font-medium text-lc-danger">
-                  {fieldErrors.price}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="prod-sort-order">Display Order</Label>
-              <Input
-                id="prod-sort-order"
-                type="number"
-                min={0}
-                value={form.sortOrder}
-                onChange={(e) =>
-                  setForm({ ...form, sortOrder: e.target.value })
-                }
-                hasError={Boolean(fieldErrors.sortOrder)}
-                disabled={isSubmitting}
-              />
-              {fieldErrors.sortOrder ? (
-                <p role="alert" className="text-xs font-medium text-lc-danger">
-                  {fieldErrors.sortOrder}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="prod-description">Description (optional)</Label>
-            <Textarea
-              id="prod-description"
-              rows={3}
-              value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
-              placeholder="Ingredients or short note"
-              disabled={isSubmitting}
-              hasError={Boolean(fieldErrors.description)}
-            />
-            {fieldErrors.description ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.description}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-2 border-t border-lc-border pt-3">
-            <Label htmlFor="prod-image-file">Product Image (optional)</Label>
-            <input
-              id="prod-image-file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={handleImageFileChange}
-              disabled={isSubmitting || isUploadingImage}
-              className="block w-full cursor-pointer rounded-lg border border-lc-border bg-lc-surface-muted px-3 py-2 text-xs text-lc-text file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-lc-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-lc-primary-foreground hover:file:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-lc-primary disabled:cursor-not-allowed disabled:opacity-60"
-            />
-            <p className="text-[11px] text-lc-text-secondary">
-              Accepted formats: JPEG, PNG, WebP, GIF (max 5 MB).
-            </p>
-            {isUploadingImage ? (
-              <p className="text-xs font-medium text-lc-text-secondary">
-                Uploading image...
-              </p>
-            ) : null}
-            {imageUploadError ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {imageUploadError}
-              </p>
-            ) : null}
-            {form.imageUrl ? (
-              <div className="flex items-center gap-3 rounded-lg border border-lc-border bg-lc-surface-muted p-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={form.imageUrl}
-                  alt={form.name || "Product preview"}
-                  className="h-12 w-12 rounded-md border border-lc-border object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-lc-text">
-                    Image uploaded
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, imageUrl: "" }))}
-                  disabled={isSubmitting || isUploadingImage}
-                  className="text-xs font-semibold text-lc-danger hover:underline focus-visible:outline-2 focus-visible:outline-lc-primary"
-                >
-                  Remove
-                </button>
-              </div>
-            ) : null}
-            {fieldErrors.imageUrl ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.imageUrl}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-2 border-t border-lc-border pt-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
-              <input
-                type="checkbox"
-                checked={form.isAvailable}
-                onChange={(e) =>
-                  setForm({ ...form, isAvailable: e.target.checked })
-                }
-                disabled={isSubmitting}
-                className="h-4 w-4 accent-lc-primary"
-              />
-              Available for ordering
-            </label>
-            <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) =>
-                  setForm({ ...form, isActive: e.target.checked })
-                }
-                disabled={isSubmitting}
-                className="h-4 w-4 accent-lc-primary"
-              />
-              Active on public menu
-            </label>
-          </div>
-
-          <Button
-            type="submit"
-            disabled={isSubmitting || categories.length === 0}
-            className="h-10 w-full"
-          >
-            {isSubmitting
-              ? editingId
-                ? "Saving..."
-                : "Creating..."
-              : editingId
-                ? "Save Changes"
-                : "Create Product"}
-          </Button>
-        </form>
-
-        {/* Product List & Filters */}
-        <div className="space-y-4 lg:col-span-2">
+      {/* Product List & Filters */}
+      <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="prod-search" className="sr-only">
@@ -863,8 +651,270 @@ export function ProductManager() {
               ) : null}
             </div>
           )}
-        </div>
       </div>
+
+      {/* Create / Edit Product Modal */}
+      <Dialog
+        open={formOpen}
+        onClose={resetForm}
+        titleId="product-modal-title"
+        maxWidth="lg"
+        disableClose={isSubmitting || isUploadingImage}
+      >
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-4 p-5 sm:p-6"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2
+                id="product-modal-title"
+                className="text-lg font-bold text-lc-text"
+              >
+                {editingId ? "Edit Product" : "Add Product"}
+              </h2>
+              <p className="mt-0.5 text-xs text-lc-text-secondary">
+                {editingId
+                  ? "Update this product's details, price, image, and menu status."
+                  : "Add a new item to your menu with pricing in ETB and optional image."}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close product modal"
+              disabled={isSubmitting || isUploadingImage}
+              onClick={resetForm}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-lc-text-secondary transition-colors hover:bg-lc-surface-muted hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary disabled:opacity-50"
+            >
+              ✕
+            </button>
+          </div>
+
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-sm font-medium text-lc-danger"
+            >
+              {formError}
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-category">Category</Label>
+            <Select
+              id="prod-category"
+              value={form.categoryId}
+              onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+              disabled={isSubmitting || categories.length === 0}
+              hasError={Boolean(fieldErrors.categoryId)}
+            >
+              {categories.length === 0 ? (
+                <option value="">No categories available</option>
+              ) : (
+                categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                    {cat.isActive ? "" : " (Inactive)"}
+                  </option>
+                ))
+              )}
+            </Select>
+            {fieldErrors.categoryId ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.categoryId}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-name">Name</Label>
+            <Input
+              id="prod-name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Maple Bacon Burger"
+              hasError={Boolean(fieldErrors.name)}
+              disabled={isSubmitting}
+              autoFocus
+              required
+            />
+            {fieldErrors.name ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.name}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-price">Price (ETB)</Label>
+              <Input
+                id="prod-price"
+                type="text"
+                inputMode="decimal"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                placeholder="350.00"
+                hasError={Boolean(fieldErrors.price)}
+                disabled={isSubmitting}
+                required
+              />
+              {fieldErrors.price ? (
+                <p role="alert" className="text-xs font-medium text-lc-danger">
+                  {fieldErrors.price}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-sort-order">Display Order</Label>
+              <Input
+                id="prod-sort-order"
+                type="number"
+                min={0}
+                value={form.sortOrder}
+                onChange={(e) =>
+                  setForm({ ...form, sortOrder: e.target.value })
+                }
+                hasError={Boolean(fieldErrors.sortOrder)}
+                disabled={isSubmitting}
+              />
+              {fieldErrors.sortOrder ? (
+                <p role="alert" className="text-xs font-medium text-lc-danger">
+                  {fieldErrors.sortOrder}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-description">Description (optional)</Label>
+            <Textarea
+              id="prod-description"
+              rows={3}
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+              placeholder="Ingredients or short note"
+              disabled={isSubmitting}
+              hasError={Boolean(fieldErrors.description)}
+            />
+            {fieldErrors.description ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.description}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2 border-t border-lc-border pt-3">
+            <Label htmlFor="prod-image-file">Product Image (optional)</Label>
+            <input
+              id="prod-image-file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleImageFileChange}
+              disabled={isSubmitting || isUploadingImage}
+              className="block w-full cursor-pointer rounded-lg border border-lc-border bg-lc-surface-muted px-3 py-2 text-xs text-lc-text file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-lc-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-lc-primary-foreground hover:file:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-lc-primary disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            <p className="text-[11px] text-lc-text-secondary">
+              Accepted formats: JPEG, PNG, WebP, GIF (max 5 MB).
+            </p>
+            {isUploadingImage ? (
+              <p className="text-xs font-medium text-lc-text-secondary">
+                Uploading image...
+              </p>
+            ) : null}
+            {imageUploadError ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {imageUploadError}
+              </p>
+            ) : null}
+            {form.imageUrl ? (
+              <div className="flex items-center gap-3 rounded-lg border border-lc-border bg-lc-surface-muted p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={form.imageUrl}
+                  alt={form.name || "Product preview"}
+                  className="h-12 w-12 rounded-md border border-lc-border object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium text-lc-text">
+                    Image uploaded
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, imageUrl: "" }))}
+                  disabled={isSubmitting || isUploadingImage}
+                  className="text-xs font-semibold text-lc-danger hover:underline focus-visible:outline-2 focus-visible:outline-lc-primary"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : null}
+            {fieldErrors.imageUrl ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.imageUrl}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2 border-t border-lc-border pt-3">
+            <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
+              <input
+                type="checkbox"
+                checked={form.isAvailable}
+                onChange={(e) =>
+                  setForm({ ...form, isAvailable: e.target.checked })
+                }
+                disabled={isSubmitting}
+                className="h-4 w-4 accent-lc-primary"
+              />
+              Available for ordering
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(e) =>
+                  setForm({ ...form, isActive: e.target.checked })
+                }
+                disabled={isSubmitting}
+                className="h-4 w-4 accent-lc-primary"
+              />
+              Active on public menu
+            </label>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isSubmitting || isUploadingImage}
+              onClick={resetForm}
+              className="h-10"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting || isUploadingImage || categories.length === 0}
+              isLoading={isSubmitting}
+              className="h-10"
+            >
+              {isSubmitting
+                ? editingId
+                  ? "Saving..."
+                  : "Creating..."
+                : editingId
+                  ? "Save Changes"
+                  : "Create Product"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <ConfirmDeleteDialog
         open={Boolean(deleteTarget)}

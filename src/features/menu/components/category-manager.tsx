@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,7 +53,8 @@ export function CategoryManager() {
   const [listError, setListError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Form state
+  // Form modal state
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<CategoryFormState>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -99,6 +101,14 @@ export function CategoryManager() {
     };
   }, [search, statusFilter, page, refreshKey]);
 
+  function startCreate() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setFormError(null);
+    setFormOpen(true);
+  }
+
   function startEdit(category: AdminCategoryDto) {
     setEditingId(category.id);
     setForm({
@@ -109,6 +119,7 @@ export function CategoryManager() {
     });
     setFieldErrors({});
     setFormError(null);
+    setFormOpen(true);
   }
 
   function resetForm() {
@@ -116,6 +127,7 @@ export function CategoryManager() {
     setForm(EMPTY_FORM);
     setFieldErrors({});
     setFormError(null);
+    setFormOpen(false);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -199,126 +211,22 @@ export function CategoryManager() {
           title="Categories"
           description="Create, organize, activate, and remove menu categories."
           actions={
-            <Link href="/admin/menu/products">
-              <Button type="button" variant="secondary" className="h-10">
-                Go to Products
+            <div className="flex flex-wrap gap-2">
+              <Link href="/admin/menu/products">
+                <Button type="button" variant="secondary" className="h-10">
+                  Go to Products
+                </Button>
+              </Link>
+              <Button type="button" onClick={startCreate} className="h-10">
+                Add Category
               </Button>
-            </Link>
+            </div>
           }
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Create / Edit Category Form */}
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="h-fit space-y-4 rounded-2xl border border-lc-border bg-lc-surface p-5 shadow-sm sm:p-6"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-lc-text">
-              {editingId ? "Edit Category" : "New Category"}
-            </h2>
-            {editingId ? (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="text-xs font-medium text-lc-text-secondary hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary"
-              >
-                Cancel edit
-              </button>
-            ) : null}
-          </div>
-
-          {formError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-sm font-medium text-lc-danger"
-            >
-              {formError}
-            </div>
-          ) : null}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="cat-name">Name</Label>
-            <Input
-              id="cat-name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. Burgers"
-              hasError={Boolean(fieldErrors.name)}
-              disabled={isSubmitting}
-              required
-            />
-            {fieldErrors.name ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.name}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="cat-description">Description (optional)</Label>
-            <Textarea
-              id="cat-description"
-              rows={3}
-              value={form.description}
-              onChange={(e) =>
-                setForm({ ...form, description: e.target.value })
-              }
-              placeholder="Short category description"
-              disabled={isSubmitting}
-              hasError={Boolean(fieldErrors.description)}
-            />
-            {fieldErrors.description ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.description}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="cat-sort-order">Display Order</Label>
-            <Input
-              id="cat-sort-order"
-              type="number"
-              min={0}
-              value={form.sortOrder}
-              onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-              hasError={Boolean(fieldErrors.sortOrder)}
-              disabled={isSubmitting}
-            />
-            {fieldErrors.sortOrder ? (
-              <p role="alert" className="text-xs font-medium text-lc-danger">
-                {fieldErrors.sortOrder}
-              </p>
-            ) : null}
-          </div>
-
-          <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
-            <input
-              type="checkbox"
-              checked={form.isActive}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              disabled={isSubmitting}
-              className="h-4 w-4 accent-lc-primary"
-            />
-            Active on public menu
-          </label>
-
-          <Button type="submit" disabled={isSubmitting} className="h-10 w-full">
-            {isSubmitting
-              ? editingId
-                ? "Saving..."
-                : "Creating..."
-              : editingId
-                ? "Save Changes"
-                : "Create Category"}
-          </Button>
-        </form>
-
-        {/* Category List */}
-        <div className="space-y-4 lg:col-span-2">
+      {/* Category List */}
+      <div className="space-y-4">
           <div className="flex flex-col gap-3 rounded-2xl border border-lc-border bg-lc-surface p-4 shadow-sm sm:flex-row">
             <div className="flex-1">
               <Label htmlFor="cat-search" className="sr-only">
@@ -473,8 +381,150 @@ export function CategoryManager() {
               ) : null}
             </div>
           )}
-        </div>
       </div>
+
+      {/* Create / Edit Category Modal */}
+      <Dialog
+        open={formOpen}
+        onClose={resetForm}
+        titleId="category-modal-title"
+        maxWidth="md"
+        disableClose={isSubmitting}
+      >
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-4 p-5 sm:p-6"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2
+                id="category-modal-title"
+                className="text-lg font-bold text-lc-text"
+              >
+                {editingId ? "Edit Category" : "Add Category"}
+              </h2>
+              <p className="mt-0.5 text-xs text-lc-text-secondary">
+                {editingId
+                  ? "Update this category's details and menu visibility."
+                  : "Create a new category to organize your menu items."}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close category modal"
+              disabled={isSubmitting}
+              onClick={resetForm}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-lc-text-secondary transition-colors hover:bg-lc-surface-muted hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary disabled:opacity-50"
+            >
+              ✕
+            </button>
+          </div>
+
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-lc-danger-border bg-lc-danger-bg px-3 py-2 text-sm font-medium text-lc-danger"
+            >
+              {formError}
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-name">Name</Label>
+            <Input
+              id="cat-name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Burgers"
+              hasError={Boolean(fieldErrors.name)}
+              disabled={isSubmitting}
+              autoFocus
+              required
+            />
+            {fieldErrors.name ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.name}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-description">Description (optional)</Label>
+            <Textarea
+              id="cat-description"
+              rows={3}
+              value={form.description}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
+              placeholder="Short category description"
+              disabled={isSubmitting}
+              hasError={Boolean(fieldErrors.description)}
+            />
+            {fieldErrors.description ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.description}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cat-sort-order">Display Order</Label>
+            <Input
+              id="cat-sort-order"
+              type="number"
+              min={0}
+              value={form.sortOrder}
+              onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+              hasError={Boolean(fieldErrors.sortOrder)}
+              disabled={isSubmitting}
+            />
+            {fieldErrors.sortOrder ? (
+              <p role="alert" className="text-xs font-medium text-lc-danger">
+                {fieldErrors.sortOrder}
+              </p>
+            ) : null}
+          </div>
+
+          <label className="flex items-center gap-2 text-sm font-medium text-lc-text">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              disabled={isSubmitting}
+              className="h-4 w-4 accent-lc-primary"
+            />
+            Active on public menu
+          </label>
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isSubmitting}
+              onClick={resetForm}
+              className="h-10"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              isLoading={isSubmitting}
+              className="h-10"
+            >
+              {isSubmitting
+                ? editingId
+                  ? "Saving..."
+                  : "Creating..."
+                : editingId
+                  ? "Save Changes"
+                  : "Create Category"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <ConfirmDeleteDialog
         open={Boolean(deleteTarget)}
