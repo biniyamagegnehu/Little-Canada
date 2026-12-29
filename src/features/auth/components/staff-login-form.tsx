@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -149,7 +150,15 @@ export function StaffLoginForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="staff-password">Password</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="staff-password">Password</Label>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-medium text-lc-primary transition-colors hover:text-lc-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lc-primary"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <div className="relative">
           <Input
             id="staff-password"

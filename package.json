@@ -39,9 +39,12 @@
     "test:admin-ui": "tsx --test tests/admin-dashboard-ui.test.ts",
     "test:staff-management": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/staff-management.test.ts",
     "test:business-settings": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/business-settings.test.ts",
-    "test:account-settings": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/account-settings.test.ts"
+    "test:account-settings": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/account-settings.test.ts",
+    "test:forgot-etb": "tsx --conditions=react-server --test --env-file-if-exists=.env.local tests/forgot-password-and-etb.test.ts",
+    "test:brevo-email": "tsx --conditions=react-server --test tests/brevo-email.test.ts"
   },
   "dependencies": {
+    "@getbrevo/brevo": "^6.5.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "argon2": "^0.45.2",
