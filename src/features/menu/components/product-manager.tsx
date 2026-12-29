@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { compressProductImageForUpload } from "@/features/menu/image-compression";
 import {
   createAdminProduct,
   deleteAdminProduct,
@@ -83,8 +84,10 @@ export function ProductManager() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const imageUploadSeqRef = useRef(0);
 
   // Delete dialog state
   const [deleteTarget, setDeleteTarget] = useState<AdminProductDto | null>(
@@ -176,6 +179,9 @@ export function ProductManager() {
   }
 
   function resetForm() {
+    imageUploadSeqRef.current += 1;
+    setIsCompressingImage(false);
+    setIsUploadingImage(false);
     setEditingId(null);
     setForm({
       ...EMPTY_FORM,
@@ -192,19 +198,44 @@ export function ProductManager() {
   ) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file || isUploadingImage || isCompressingImage) return;
 
+    const attemptId = ++imageUploadSeqRef.current;
     setImageUploadError(null);
+    setIsCompressingImage(true);
+
+    let fileToUpload: File;
+    try {
+      const outcome = await compressProductImageForUpload(file);
+      if (attemptId !== imageUploadSeqRef.current) return;
+      fileToUpload = outcome.file;
+    } catch (error) {
+      if (attemptId !== imageUploadSeqRef.current) return;
+      setImageUploadError(
+        error instanceof Error
+          ? error.message
+          : "Failed to optimize image before upload.",
+      );
+      return;
+    } finally {
+      if (attemptId === imageUploadSeqRef.current) {
+        setIsCompressingImage(false);
+      }
+    }
+
     setIsUploadingImage(true);
     try {
-      const result = await uploadProductImage(file);
+      const result = await uploadProductImage(fileToUpload);
+      if (attemptId !== imageUploadSeqRef.current) return;
       if (!result.ok) {
         setImageUploadError(result.message);
         return;
       }
       setForm((prev) => ({ ...prev, imageUrl: result.data.imageUrl }));
     } finally {
-      setIsUploadingImage(false);
+      if (attemptId === imageUploadSeqRef.current) {
+        setIsUploadingImage(false);
+      }
     }
   }
 
@@ -438,6 +469,8 @@ export function ProductManager() {
                                 <img
                                   src={product.imageUrl}
                                   alt={product.name}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-10 w-10 shrink-0 rounded-lg border border-lc-border object-cover"
                                 />
                               ) : (
@@ -542,6 +575,8 @@ export function ProductManager() {
                         <img
                           src={product.imageUrl}
                           alt={product.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-14 w-14 shrink-0 rounded-xl border border-lc-border object-cover"
                         />
                       ) : (
@@ -659,7 +694,7 @@ export function ProductManager() {
         onClose={resetForm}
         titleId="product-modal-title"
         maxWidth="lg"
-        disableClose={isSubmitting || isUploadingImage}
+        disableClose={isSubmitting || isCompressingImage || isUploadingImage}
       >
         <form
           onSubmit={handleSubmit}
@@ -683,7 +718,7 @@ export function ProductManager() {
             <button
               type="button"
               aria-label="Close product modal"
-              disabled={isSubmitting || isUploadingImage}
+              disabled={isSubmitting || isCompressingImage || isUploadingImage}
               onClick={resetForm}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-lc-text-secondary transition-colors hover:bg-lc-surface-muted hover:text-lc-text focus-visible:outline-2 focus-visible:outline-lc-primary disabled:opacity-50"
             >
@@ -815,13 +850,18 @@ export function ProductManager() {
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={handleImageFileChange}
-              disabled={isSubmitting || isUploadingImage}
+              disabled={isSubmitting || isCompressingImage || isUploadingImage}
               className="block w-full cursor-pointer rounded-lg border border-lc-border bg-lc-surface-muted px-3 py-2 text-xs text-lc-text file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-lc-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-lc-primary-foreground hover:file:bg-lc-primary-hover focus-visible:outline-2 focus-visible:outline-lc-primary disabled:cursor-not-allowed disabled:opacity-60"
             />
             <p className="text-[11px] text-lc-text-secondary">
-              Accepted formats: JPEG, PNG, WebP, GIF (max 5 MB).
+              Accepted formats: JPEG, PNG, WebP, GIF (max 5 MB). Large JPEG/PNG
+              images are automatically optimized to WebP before upload.
             </p>
-            {isUploadingImage ? (
+            {isCompressingImage ? (
+              <p className="text-xs font-medium text-lc-text-secondary">
+                Optimizing image...
+              </p>
+            ) : isUploadingImage ? (
               <p className="text-xs font-medium text-lc-text-secondary">
                 Uploading image...
               </p>
@@ -847,7 +887,7 @@ export function ProductManager() {
                 <button
                   type="button"
                   onClick={() => setForm((prev) => ({ ...prev, imageUrl: "" }))}
-                  disabled={isSubmitting || isUploadingImage}
+                  disabled={isSubmitting || isCompressingImage || isUploadingImage}
                   className="text-xs font-semibold text-lc-danger hover:underline focus-visible:outline-2 focus-visible:outline-lc-primary"
                 >
                   Remove
@@ -892,7 +932,7 @@ export function ProductManager() {
             <Button
               type="button"
               variant="secondary"
-              disabled={isSubmitting || isUploadingImage}
+              disabled={isSubmitting || isCompressingImage || isUploadingImage}
               onClick={resetForm}
               className="h-10"
             >
@@ -900,7 +940,12 @@ export function ProductManager() {
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || isUploadingImage || categories.length === 0}
+              disabled={
+                isSubmitting ||
+                isCompressingImage ||
+                isUploadingImage ||
+                categories.length === 0
+              }
               isLoading={isSubmitting}
               className="h-10"
             >
