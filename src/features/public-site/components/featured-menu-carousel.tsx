@@ -239,6 +239,7 @@ export function FeaturedMenuCarousel({ items }: FeaturedMenuCarouselProps) {
                       src={item.imageSrc}
                       alt={item.name}
                       loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-500 ease-out md:group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:md:group-hover:scale-100"
                     />
                   )

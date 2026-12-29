@@ -187,6 +187,7 @@ export function PublicMenuBrowser({ categories }: PublicMenuBrowserProps) {
                           src={product.imageUrl}
                           alt={product.name}
                           loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (

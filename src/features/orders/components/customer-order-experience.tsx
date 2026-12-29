@@ -584,6 +584,8 @@ export function CustomerOrderExperience({
                                   <img
                                     src={product.imageUrl}
                                     alt={product.name}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="h-20 w-20 shrink-0 rounded-xl border border-lc-border bg-lc-surface-elevated object-cover sm:h-24 sm:w-24"
                                   />
                                 ) : null}

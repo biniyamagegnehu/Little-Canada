@@ -86,6 +86,7 @@ export function ProductDetailSheet({
             <img
               src={product.imageUrl}
               alt={product.name}
+              decoding="async"
               className="h-52 w-full object-cover sm:h-60"
             />
           </div>
