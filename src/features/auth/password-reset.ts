@@ -13,8 +13,89 @@ const RESET_TOKEN_BYTES = 32;
 export const RESET_TOKEN_TTL_MINUTES = 30;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 5;
+const RATE_LIMIT_MAX_KEYS = 2_000;
+const RATE_LIMIT_PRUNE_INTERVAL = 100;
 
-const requestLog = new Map<string, number[]>();
+const INVALID_RESET_TOKEN_MESSAGE =
+  "This password reset link is invalid, expired, or has already been used.";
+
+/**
+ * Dependency-free bounded in-memory sliding-window rate limiter.
+ *
+ * NOTE: This state is strictly PER-PROCESS and is not shared across multiple
+ * production instances or preserved across restarts.
+ */
+export class BoundedRateLimiter {
+  private readonly log = new Map<string, number[]>();
+  private checksSincePrune = 0;
+
+  constructor(
+    private readonly windowMs: number = RATE_LIMIT_WINDOW_MS,
+    private readonly maxRequests: number = RATE_LIMIT_MAX_REQUESTS,
+    private readonly maxKeys: number = RATE_LIMIT_MAX_KEYS,
+    private readonly pruneInterval: number = RATE_LIMIT_PRUNE_INTERVAL,
+  ) {}
+
+  private pruneExpired(now: number): void {
+    for (const [key, timestamps] of this.log) {
+      const active = timestamps.filter((t) => now - t < this.windowMs);
+      if (active.length === 0) {
+        this.log.delete(key);
+      } else if (active.length !== timestamps.length) {
+        this.log.set(key, active);
+      }
+    }
+  }
+
+  check(key: string, now: number = Date.now()): void {
+    this.checksSincePrune += 1;
+    if (this.checksSincePrune >= this.pruneInterval) {
+      this.checksSincePrune = 0;
+      this.pruneExpired(now);
+    }
+
+    const timestamps = (this.log.get(key) ?? []).filter(
+      (t) => now - t < this.windowMs,
+    );
+
+    if (timestamps.length >= this.maxRequests) {
+      // Refresh insertion order so active keys are treated as recently used
+      this.log.delete(key);
+      this.log.set(key, timestamps);
+      throw new AppError(
+        "Too many password reset requests. Please try again later.",
+        "BAD_REQUEST",
+        429,
+      );
+    }
+
+    timestamps.push(now);
+
+    if (this.log.has(key)) {
+      this.log.delete(key);
+    } else if (this.log.size >= this.maxKeys) {
+      this.pruneExpired(now);
+      while (this.log.size >= this.maxKeys) {
+        const oldestKey = this.log.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.log.delete(oldestKey);
+      }
+    }
+
+    this.log.set(key, timestamps);
+  }
+
+  get size(): number {
+    return this.log.size;
+  }
+
+  clear(): void {
+    this.log.clear();
+    this.checksSincePrune = 0;
+  }
+}
+
+const passwordResetRateLimiter = new BoundedRateLimiter();
 
 export function generateResetToken(): string {
   return randomBytes(RESET_TOKEN_BYTES).toString("base64url");
@@ -25,19 +106,7 @@ export function hashResetToken(rawToken: string): string {
 }
 
 function checkRateLimit(key: string): void {
-  const now = Date.now();
-  const timestamps = (requestLog.get(key) ?? []).filter(
-    (t) => now - t < RATE_LIMIT_WINDOW_MS,
-  );
-  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
-    throw new AppError(
-      "Too many password reset requests. Please try again later.",
-      "BAD_REQUEST",
-      429,
-    );
-  }
-  timestamps.push(now);
-  requestLog.set(key, timestamps);
+  passwordResetRateLimiter.check(key);
 }
 
 /**
@@ -140,6 +209,7 @@ export async function completeAdminPasswordReset(
   rawToken: string,
   newPassword: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  hashPasswordFn: (plainTextPassword: string) => Promise<string> = hashPassword,
 ): Promise<{ reset: true; revokedSessions: number }> {
   const token = rawToken.trim();
   if (!token) {
@@ -148,50 +218,47 @@ export async function completeAdminPasswordReset(
 
   const tokenHash = hashResetToken(token);
   const now = new Date();
-  const passwordHash = await hashPassword(newPassword);
+
+  // Preliminary validation BEFORE expensive Argon2id hashing so bogus,
+  // expired, used, or non-ADMIN tokens cannot trigger CPU/memory exhaustion.
+  const existing = await prismaClient.passwordResetToken.findUnique({
+    where: { tokenHash },
+    select: {
+      id: true,
+      userId: true,
+      expiresAt: true,
+      usedAt: true,
+      user: { select: { role: true, isActive: true } },
+    },
+  });
+
+  if (
+    !existing ||
+    existing.usedAt !== null ||
+    existing.expiresAt <= now ||
+    !existing.user.isActive ||
+    existing.user.role !== "ADMIN"
+  ) {
+    throw new AppError(INVALID_RESET_TOKEN_MESSAGE, "BAD_REQUEST", 400);
+  }
+
+  const passwordHash = await hashPasswordFn(newPassword);
 
   const result = await prismaClient.$transaction(async (tx) => {
-    const existing = await tx.passwordResetToken.findUnique({
-      where: { tokenHash },
-      select: {
-        id: true,
-        userId: true,
-        expiresAt: true,
-        usedAt: true,
-        user: { select: { role: true, isActive: true } },
-      },
-    });
-
-    if (
-      !existing ||
-      existing.usedAt !== null ||
-      existing.expiresAt <= now ||
-      !existing.user.isActive ||
-      existing.user.role !== "ADMIN"
-    ) {
-      throw new AppError(
-        "This password reset link is invalid, expired, or has already been used.",
-        "BAD_REQUEST",
-        400,
-      );
-    }
+    const claimNow = new Date();
 
     // Atomic single-use claim prevents concurrent reuse
     const claimed = await tx.passwordResetToken.updateMany({
       where: {
         id: existing.id,
         usedAt: null,
-        expiresAt: { gt: now },
+        expiresAt: { gt: claimNow },
       },
-      data: { usedAt: now },
+      data: { usedAt: claimNow },
     });
 
     if (claimed.count !== 1) {
-      throw new AppError(
-        "This password reset link has already been used.",
-        "BAD_REQUEST",
-        400,
-      );
+      throw new AppError(INVALID_RESET_TOKEN_MESSAGE, "BAD_REQUEST", 400);
     }
 
     await tx.user.update({
