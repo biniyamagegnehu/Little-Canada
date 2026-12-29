@@ -456,7 +456,7 @@ describe("Phase 6.2 — Customer Ordering Frontend", () => {
     );
     assert.ok(reviewHtml.includes("Review Your Order"));
     assert.ok(reviewHtml.includes("Maple Latte"));
-    assert.ok(reviewHtml.includes("$11.00"));
+    assert.ok(reviewHtml.includes("ETB 11.00"));
     assert.ok(reviewHtml.includes("sent directly to the kitchen"));
     assert.ok(reviewHtml.includes("Submitting Order..."));
     assert.ok(reviewHtml.includes("disabled"));
@@ -470,7 +470,7 @@ describe("Phase 6.2 — Customer Ordering Frontend", () => {
     assert.ok(confirmHtml.includes("ORD-20261204-A1B2C3"));
     assert.ok(confirmHtml.includes("Table 04"));
     assert.ok(confirmHtml.includes("RECEIVED"));
-    assert.ok(confirmHtml.includes("$11.00"));
+    assert.ok(confirmHtml.includes("ETB 11.00"));
     assert.ok(confirmHtml.includes("Start Another Order"));
     // Tracking token must never be exposed in rendered customer HTML
     assert.equal(
@@ -490,9 +490,9 @@ describe("Phase 6.2 — Customer Ordering Frontend", () => {
     );
     assert.ok(detailHtml.includes("Maple Latte"));
     assert.ok(detailHtml.includes("Rich espresso with pure Canadian maple."));
-    assert.ok(detailHtml.includes("$5.50"));
+    assert.ok(detailHtml.includes("ETB 5.50"));
     assert.ok(detailHtml.includes("Update Cart"));
-    assert.ok(detailHtml.includes("$11.00"));
+    assert.ok(detailHtml.includes("ETB 11.00"));
     assert.ok(detailHtml.includes('role="dialog"'));
 
     const unavailableHtml = renderToStaticMarkup(

@@ -51,7 +51,7 @@ describe("Phase 2.5 — Little Canada Staff Login Interface", () => {
 
     const lowerForm = formSource.toLowerCase();
     assert.equal(lowerForm.includes("register"), false);
-    assert.equal(lowerForm.includes("forgot"), false);
+    assert.ok(formSource.includes('href="/forgot-password"'));
   });
 
   it("validates required email/password and invalid email format before submission", () => {

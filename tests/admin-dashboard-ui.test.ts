@@ -191,7 +191,7 @@ describe("UI/UX Stage 2 — Admin Layout & Dashboard Redesign", () => {
     assert.ok(html.includes("America/Toronto"));
 
     // KPI cards
-    assert.ok(html.includes("$184.50"));
+    assert.ok(html.includes("ETB 184.50"));
     assert.ok(html.includes("6 PAID payment(s)"));
     assert.ok(html.includes("6 served • 1 cancelled"));
     assert.ok(html.includes("Active Table Sessions"));
@@ -210,9 +210,9 @@ describe("UI/UX Stage 2 — Admin Layout & Dashboard Redesign", () => {
     assert.ok(html.includes("PREPARING"));
     assert.ok(html.includes("UNPAID"));
     assert.ok(html.includes("Cash"));
-    assert.ok(html.includes("$44.50"));
+    assert.ok(html.includes("ETB 44.50"));
     assert.ok(html.includes("Card"));
-    assert.ok(html.includes("$140.00"));
+    assert.ok(html.includes("ETB 140.00"));
   });
 
   it("renders empty, loading, and error states cleanly in AdminDashboardOverview", () => {

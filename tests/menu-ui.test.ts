@@ -94,7 +94,7 @@ describe("Phase 3.2 — Menu Management Frontend", () => {
       assert.equal(goodProd.data.imageUrl, "/uploads/products/test-burger.png");
     }
 
-    assert.equal(formatCurrency("14.50"), "$14.50");
+    assert.equal(formatCurrency("14.50"), "ETB 14.50");
   });
 
   it("handles category & product API calls, filters, 401/409 errors, and network failures", async () => {

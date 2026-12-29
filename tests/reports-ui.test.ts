@@ -238,27 +238,27 @@ describe("Phase 10.2 — Reports Dashboard Frontend", () => {
 
     assert.ok(html.includes("Reports Dashboard"));
     assert.ok(html.includes("America/Toronto"));
-    assert.ok(html.includes("$125.50"));
+    assert.ok(html.includes("ETB 125.50"));
     assert.ok(html.includes("4"));
-    assert.ok(html.includes("$31.38"));
+    assert.ok(html.includes("ETB 31.38"));
     assert.ok(html.includes("Recorded PAID payments only"));
 
     // Payment methods
     assert.ok(html.includes("Cash"));
-    assert.ok(html.includes("$25.50"));
+    assert.ok(html.includes("ETB 25.50"));
     assert.ok(html.includes("20.32%"));
     assert.ok(html.includes("Card"));
-    assert.ok(html.includes("$100.00"));
+    assert.ok(html.includes("ETB 100.00"));
     assert.ok(html.includes("79.68%"));
     assert.ok(html.includes("Mobile Transfer"));
     assert.ok(html.includes("Other"));
 
     // Chart bars
     assert.ok(
-      html.includes('aria-label="2026-12-01: $60.00 from 2 payment(s)"'),
+      html.includes('aria-label="2026-12-01: ETB 60.00 from 2 payment(s)"'),
     );
     assert.ok(
-      html.includes('aria-label="2026-12-03: $65.50 from 2 payment(s)"'),
+      html.includes('aria-label="2026-12-03: ETB 65.50 from 2 payment(s)"'),
     );
 
     // Order stats & volume vs revenue distinction
@@ -280,7 +280,7 @@ describe("Phase 10.2 — Reports Dashboard Frontend", () => {
     const emptyHtml = renderToStaticMarkup(
       createElement(ReportsDashboard, { initialReport: EMPTY_REPORT }),
     );
-    assert.ok(emptyHtml.includes("$0.00"));
+    assert.ok(emptyHtml.includes("ETB 0.00"));
     assert.ok(emptyHtml.includes("No recorded PAID revenue in this period"));
     assert.ok(emptyHtml.includes("No PAID payments in period"));
 

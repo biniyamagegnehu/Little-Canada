@@ -157,8 +157,8 @@ describe("Phase 9.2 — Payment & Table Session Closure Frontend", () => {
     assert.ok(html.includes("Bill &amp; Payment — Table 04"));
     assert.ok(html.includes("ORD-20261204-AA11BB"));
     assert.ok(html.includes("Classic Poutine"));
-    assert.ok(html.includes("$12.50"));
-    assert.ok(html.includes("$25.00"));
+    assert.ok(html.includes("ETB 12.50"));
+    assert.ok(html.includes("ETB 25.00"));
     assert.ok(html.includes("ORD-20261204-CC22DD"));
     assert.ok(html.includes("Excluded from amount due"));
     assert.ok(html.includes("1 cancelled excluded"));
