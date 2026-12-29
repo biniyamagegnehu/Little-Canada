@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { NextRequest } from "next/server";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
@@ -64,14 +65,37 @@ export async function authenticateStaffCredentials(
 }
 
 /**
+ * Per-request deduplicated cookie-based session lookup using React `cache()`.
+ * Strictly scoped to the current server render — never shared across requests.
+ */
+const getCurrentUserFromCookiesCached = cache(
+  async (): Promise<AuthenticatedStaffUser | null> => {
+    const rawToken = await getSessionTokenFromCookies();
+    if (!rawToken) {
+      return null;
+    }
+
+    const validated = await validateStaffSession(rawToken, getPrismaClient());
+    return validated?.user ?? null;
+  },
+);
+
+/**
  * Retrieves the currently authenticated staff user from the session cookie
  * (or an explicit raw token when supplied by a Route Handler), or `null` if
  * unauthenticated, expired, revoked, or inactive.
+ *
+ * Uses per-request React `cache()` deduplication when called in SSR without
+ * custom `prismaClient` or `rawTokenOverride` arguments.
  */
 export async function getCurrentUser(
-  prismaClient: PrismaClient = getPrismaClient(),
+  prismaClient?: PrismaClient,
   rawTokenOverride?: string | null,
 ): Promise<AuthenticatedStaffUser | null> {
+  if (prismaClient === undefined && rawTokenOverride === undefined) {
+    return getCurrentUserFromCookiesCached();
+  }
+
   const rawToken =
     rawTokenOverride !== undefined
       ? rawTokenOverride
@@ -80,7 +104,10 @@ export async function getCurrentUser(
     return null;
   }
 
-  const validated = await validateStaffSession(rawToken, prismaClient);
+  const validated = await validateStaffSession(
+    rawToken,
+    prismaClient ?? getPrismaClient(),
+  );
   return validated?.user ?? null;
 }
 
