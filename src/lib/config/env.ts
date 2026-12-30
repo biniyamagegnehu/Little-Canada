@@ -73,6 +73,9 @@ const serverEnvSchema = z.object({
   R2_SECRET_ACCESS_KEY: optionalString(),
   R2_BUCKET_NAME: optionalString(),
   R2_PUBLIC_URL: optionalUrl("R2_PUBLIC_URL"),
+  SUPABASE_URL: optionalUrl("SUPABASE_URL"),
+  SUPABASE_ANON_KEY: optionalString(),
+  SUPABASE_SERVICE_ROLE_KEY: optionalString(),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -119,6 +122,9 @@ function parseServerEnv(): ServerEnv {
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
     R2_BUCKET_NAME: process.env.R2_BUCKET_NAME,
     R2_PUBLIC_URL: process.env.R2_PUBLIC_URL,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
   });
 
   if (!result.success) {
