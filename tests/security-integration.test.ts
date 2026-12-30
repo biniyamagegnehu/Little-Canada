@@ -14,7 +14,12 @@ import {
   SESSION_TTL_SECONDS,
 } from "@/features/auth/cookies";
 import { assertSameOrigin } from "@/features/auth/csrf";
-import { hashPassword } from "@/features/auth/password";
+import {
+  createLinkedTestUser,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  withMockedSupabaseEnv,
+} from "./helpers/auth-test-helpers";
 import { ROLE_POLICIES } from "@/features/auth/permissions";
 import { hashSessionToken } from "@/features/auth/session";
 import { POST as loginPost } from "@/app/api/auth/login/route";
@@ -42,6 +47,8 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
   let pool: Pool;
   let prisma: PrismaClient;
   const createdUserIds: string[] = [];
+  const mockUsers = new Map<string, { id: string; password: string }>();
+  const mockFetch = createMockSupabaseFetch({ users: mockUsers });
   const password = "SecurityAudit#2026!";
 
   const users: Record<"ADMIN" | "STAFF" | "KITCHEN" | "INACTIVE", string> = {
@@ -57,7 +64,6 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
     prisma = new PrismaClient({ adapter });
 
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const passwordHash = await hashPassword(password);
 
     for (const [key, role, isActive] of [
       ["ADMIN", "ADMIN", true],
@@ -65,17 +71,17 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
       ["KITCHEN", "KITCHEN", true],
       ["INACTIVE", "STAFF", false],
     ] as const) {
-      const created = await prisma.user.create({
-        data: {
-          name: `Sec ${key}`,
-          email: `sec_${key.toLowerCase()}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive,
-        },
+      const uuid = createTestSupabaseAuthUserId();
+      const created = await createLinkedTestUser(prisma, {
+        name: `Sec ${key}`,
+        email: `sec_${key.toLowerCase()}_${suffix}@littlecanada.local`,
+        role,
+        isActive,
+        supabaseAuthUserId: uuid,
       });
       createdUserIds.push(created.id);
       users[key] = created.email;
+      mockUsers.set(created.email, { id: uuid, password });
     }
   });
 
@@ -177,7 +183,9 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
       [JSON.stringify({ email: "nobody@littlecanada.local", password }), 401],
       ["{malformed-json", 400],
     ] as const) {
-      const res = await loginPost(makePost("/api/auth/login", body));
+      const res = await withMockedSupabaseEnv(mockFetch, () =>
+        loginPost(makePost("/api/auth/login", body)),
+      );
       assert.equal(res.status, expectedStatus);
       assert.equal(res.headers.get("set-cookie"), null);
       const json = await res.json();
@@ -186,10 +194,12 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
     }
 
     // Flow A: valid login
-    const loginRes = await loginPost(
-      makePost(
-        "/api/auth/login",
-        JSON.stringify({ email: users.STAFF, password }),
+    const loginRes = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makePost(
+          "/api/auth/login",
+          JSON.stringify({ email: users.STAFF, password }),
+        ),
       ),
     );
     assert.equal(loginRes.status, 200);
@@ -227,16 +237,20 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
   });
 
   it("Flow C & E: supports multiple simultaneous sessions and isolates single-session revocation", async () => {
-    const login1 = await loginPost(
-      makePost(
-        "/api/auth/login",
-        JSON.stringify({ email: users.ADMIN, password }),
+    const login1 = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makePost(
+          "/api/auth/login",
+          JSON.stringify({ email: users.ADMIN, password }),
+        ),
       ),
     );
-    const login2 = await loginPost(
-      makePost(
-        "/api/auth/login",
-        JSON.stringify({ email: users.ADMIN, password }),
+    const login2 = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makePost(
+          "/api/auth/login",
+          JSON.stringify({ email: users.ADMIN, password }),
+        ),
       ),
     );
 
@@ -281,10 +295,12 @@ describe("Phase 2.4 — Backend Security & HTTP Integration Tests", () => {
   it("Flow D: authenticates ADMIN/STAFF/KITCHEN via HTTP and blocks role spoofing", async () => {
     const tokens: Record<string, string> = {};
     for (const role of ["ADMIN", "STAFF", "KITCHEN"] as const) {
-      const res = await loginPost(
-        makePost(
-          "/api/auth/login",
-          JSON.stringify({ email: users[role], password }),
+      const res = await withMockedSupabaseEnv(mockFetch, () =>
+        loginPost(
+          makePost(
+            "/api/auth/login",
+            JSON.stringify({ email: users[role], password }),
+          ),
         ),
       );
       assert.equal(res.status, 200);

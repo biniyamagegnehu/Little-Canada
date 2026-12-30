@@ -7,8 +7,7 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
-import { createStaffSession } from "@/features/auth/session";
+import { createLinkedTestUserWithSession } from "./helpers/auth-test-helpers";
 import { POST as createCategoryPost } from "@/app/api/admin/categories/route";
 import { POST as createProductPost } from "@/app/api/admin/products/route";
 import { PATCH as updateProductPatch } from "@/app/api/admin/products/[id]/route";
@@ -83,19 +82,14 @@ describe("Phase 11 — Complete System Integration, Concurrency & E2E Workflows"
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("SysTest#2026!");
     const createRoleUser = async (role: UserRole, label: string) => {
-      const user = await prisma.user.create({
-        data: {
-          name: `Sys ${label}`,
-          email: `sys_${label}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive: true,
-        },
+      const { user, session } = await createLinkedTestUserWithSession(prisma, {
+        name: `Sys ${label}`,
+        email: `sys_${label}_${suffix}@littlecanada.local`,
+        role,
+        isActive: true,
       });
       createdUserIds.push(user.id);
-      const session = await createStaffSession(user.id, prisma);
       return { id: user.id, token: session.rawToken };
     };
 
@@ -639,17 +633,14 @@ describe("Phase 11 — Complete System Integration, Concurrency & E2E Workflows"
     );
 
     // Role change reflected immediately on existing session token
-    const roleUser = await prisma.user.create({
-      data: {
+    const { user: roleUser, session: dynSess } =
+      await createLinkedTestUserWithSession(prisma, {
         name: "Dynamic Role User",
         email: `dyn_${suffix}@littlecanada.local`,
-        passwordHash: await hashPassword("DynRole#2026!"),
         role: "ADMIN",
         isActive: true,
-      },
-    });
+      });
     createdUserIds.push(roleUser.id);
-    const dynSess = await createStaffSession(roleUser.id, prisma);
 
     assert.equal(
       (

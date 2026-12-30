@@ -12,7 +12,12 @@ import {
   DEFAULT_PG_POOL_MAX,
   getPrismaClient,
 } from "@/lib/db/prisma";
-import { hashPassword } from "@/features/auth/password";
+import {
+  createLinkedTestUser,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  MOCK_SUPABASE_CONFIG,
+} from "./helpers/auth-test-helpers";
 import {
   BoundedRateLimiter,
   completeAdminPasswordReset,
@@ -124,6 +129,17 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const createdUserIds: string[] = [];
+    const mockUsers = new Map<string, { id: string; password: string }>();
+    let remoteCalls = 0;
+    const supabaseOpts = {
+      config: MOCK_SUPABASE_CONFIG,
+      fetchFn: createMockSupabaseFetch({
+        users: mockUsers,
+        onCall: () => {
+          remoteCalls += 1;
+        },
+      }),
+    };
     let adminId = "";
     let inactiveAdminId = "";
     let staffId = "";
@@ -137,40 +153,32 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
       const adapter = new PrismaPg(pool);
       prisma = new PrismaClient({ adapter });
 
-      const passwordHash = await hashPassword("InitialPass#2026");
-
-      const admin = await prisma.user.create({
-        data: {
-          name: "P19 Admin",
-          email: `p19_admin_${suffix}@littlecanada.local`,
-          passwordHash,
-          role: "ADMIN",
-          isActive: true,
-        },
+      const adminUuid = createTestSupabaseAuthUserId();
+      const admin = await createLinkedTestUser(prisma, {
+        name: "P19 Admin",
+        email: `p19_admin_${suffix}@littlecanada.local`,
+        role: "ADMIN",
+        isActive: true,
+        supabaseAuthUserId: adminUuid,
       });
       createdUserIds.push(admin.id);
       adminId = admin.id;
+      mockUsers.set(admin.email, { id: adminUuid, password: "InitialPass#2026" });
 
-      const inactiveAdmin = await prisma.user.create({
-        data: {
-          name: "P19 Inactive Admin",
-          email: `p19_inactive_${suffix}@littlecanada.local`,
-          passwordHash,
-          role: "ADMIN",
-          isActive: false,
-        },
+      const inactiveAdmin = await createLinkedTestUser(prisma, {
+        name: "P19 Inactive Admin",
+        email: `p19_inactive_${suffix}@littlecanada.local`,
+        role: "ADMIN",
+        isActive: false,
       });
       createdUserIds.push(inactiveAdmin.id);
       inactiveAdminId = inactiveAdmin.id;
 
-      const staff = await prisma.user.create({
-        data: {
-          name: "P19 Staff",
-          email: `p19_staff_${suffix}@littlecanada.local`,
-          passwordHash,
-          role: "STAFF",
-          isActive: true,
-        },
+      const staff = await createLinkedTestUser(prisma, {
+        name: "P19 Staff",
+        email: `p19_staff_${suffix}@littlecanada.local`,
+        role: "STAFF",
+        isActive: true,
       });
       createdUserIds.push(staff.id);
       staffId = staff.id;
@@ -226,12 +234,8 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
       await pool.end();
     });
 
-    it("rejects invalid, expired, used, inactive, and non-ADMIN tokens BEFORE Argon2id hashing", async () => {
-      let hashCalls = 0;
-      const spyHash = async (pw: string) => {
-        hashCalls += 1;
-        return hashPassword(pw);
-      };
+    it("rejects invalid, expired, used, inactive, and non-ADMIN tokens BEFORE remote Supabase calls", async () => {
+      remoteCalls = 0;
 
       // Invalid token
       await assert.rejects(
@@ -239,10 +243,10 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
           "does-not-exist-token",
           "NewPass#2027",
           prisma,
-          spyHash,
+          supabaseOpts,
         ),
       );
-      assert.equal(hashCalls, 0);
+      assert.equal(remoteCalls, 0);
 
       // Expired token
       const expiredRaw = `p19_expired_${suffix}`;
@@ -254,9 +258,14 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
         },
       });
       await assert.rejects(
-        completeAdminPasswordReset(expiredRaw, "NewPass#2027", prisma, spyHash),
+        completeAdminPasswordReset(
+          expiredRaw,
+          "NewPass#2027",
+          prisma,
+          supabaseOpts,
+        ),
       );
-      assert.equal(hashCalls, 0);
+      assert.equal(remoteCalls, 0);
 
       // Already used token
       const usedRaw = `p19_used_${suffix}`;
@@ -269,9 +278,14 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
         },
       });
       await assert.rejects(
-        completeAdminPasswordReset(usedRaw, "NewPass#2027", prisma, spyHash),
+        completeAdminPasswordReset(
+          usedRaw,
+          "NewPass#2027",
+          prisma,
+          supabaseOpts,
+        ),
       );
-      assert.equal(hashCalls, 0);
+      assert.equal(remoteCalls, 0);
 
       // Inactive ADMIN account
       const inactiveRaw = `p19_inactive_${suffix}`;
@@ -287,10 +301,10 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
           inactiveRaw,
           "NewPass#2027",
           prisma,
-          spyHash,
+          supabaseOpts,
         ),
       );
-      assert.equal(hashCalls, 0);
+      assert.equal(remoteCalls, 0);
 
       // Non-ADMIN account
       const staffRaw = `p19_staff_${suffix}`;
@@ -302,9 +316,14 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
         },
       });
       await assert.rejects(
-        completeAdminPasswordReset(staffRaw, "NewPass#2027", prisma, spyHash),
+        completeAdminPasswordReset(
+          staffRaw,
+          "NewPass#2027",
+          prisma,
+          supabaseOpts,
+        ),
       );
-      assert.equal(hashCalls, 0);
+      assert.equal(remoteCalls, 0);
     });
 
     it("allows exactly one concurrent reset to consume a token and revokes active sessions", async () => {
@@ -321,8 +340,18 @@ describe("Phase 19 — Critical Database & Server Resource Optimization", () => 
       assert.ok(await validateStaffSession(activeSession.rawToken, prisma));
 
       const results = await Promise.allSettled([
-        completeAdminPasswordReset(validRaw, "ConcurrentPass#1", prisma),
-        completeAdminPasswordReset(validRaw, "ConcurrentPass#2", prisma),
+        completeAdminPasswordReset(
+          validRaw,
+          "ConcurrentPass#1",
+          prisma,
+          supabaseOpts,
+        ),
+        completeAdminPasswordReset(
+          validRaw,
+          "ConcurrentPass#2",
+          prisma,
+          supabaseOpts,
+        ),
       ]);
 
       const fulfilled = results.filter((r) => r.status === "fulfilled");

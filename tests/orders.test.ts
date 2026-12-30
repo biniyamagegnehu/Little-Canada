@@ -5,7 +5,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
-import { hashPassword } from "@/features/auth/password";
+import { createLinkedTestUser } from "./helpers/auth-test-helpers";
 import { generatePublicQrToken } from "@/features/tables/qr";
 import { hashTrackingToken } from "@/features/orders/tracking";
 import { GET as verifyTableGet } from "@/app/api/tables/verify/route";
@@ -68,15 +68,11 @@ describe("Phase 6.1 — Customer Ordering Backend", () => {
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("OrderTest#2026!");
-    const staff = await prisma.user.create({
-      data: {
-        name: "Order Test Staff",
-        email: `order_staff_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "STAFF",
-        isActive: true,
-      },
+    const staff = await createLinkedTestUser(prisma, {
+      name: "Order Test Staff",
+      email: `order_staff_${suffix}@littlecanada.local`,
+      role: "STAFF",
+      isActive: true,
     });
     staffId = staff.id;
     createdUserIds.push(staff.id);

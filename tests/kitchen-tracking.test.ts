@@ -7,8 +7,7 @@ import { PrismaClient } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
-import { createStaffSession } from "@/features/auth/session";
+import { createLinkedTestUserWithSession } from "./helpers/auth-test-helpers";
 import { generatePublicQrToken } from "@/features/tables/qr";
 import { submitCustomerOrder } from "@/features/orders/service";
 import { GET as trackOrderGet } from "@/app/api/orders/track/[token]/route";
@@ -78,19 +77,14 @@ describe("Phase 7.1 — Order Processing and Tracking Backend", () => {
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("KitchenTest#2026!");
     const createRoleUser = async (role: UserRole) => {
-      const user = await prisma.user.create({
-        data: {
-          name: `Kit ${role}`,
-          email: `kit_${role.toLowerCase()}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive: true,
-        },
+      const { user, session } = await createLinkedTestUserWithSession(prisma, {
+        name: `Kit ${role}`,
+        email: `kit_${role.toLowerCase()}_${suffix}@littlecanada.local`,
+        role,
+        isActive: true,
       });
       createdUserIds.push(user.id);
-      const session = await createStaffSession(user.id, prisma);
       return { id: user.id, token: session.rawToken };
     };
 

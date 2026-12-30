@@ -7,8 +7,7 @@ import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
-import { createStaffSession } from "@/features/auth/session";
+import { createLinkedTestUserWithSession } from "./helpers/auth-test-helpers";
 import { DEFAULT_OPENING_HOURS } from "@/features/business-settings/defaults";
 import { GET as publicSettingsGet } from "@/app/api/business-settings/route";
 import {
@@ -65,19 +64,14 @@ describe("Priority 3 — ADMIN Business Settings Management", () => {
       where: { id: "default" },
     });
 
-    const passwordHash = await hashPassword("BizSettings#2026");
     const createRoleUser = async (role: UserRole) => {
-      const user = await prisma.user.create({
-        data: {
-          name: `Biz ${role}`,
-          email: `biz_${role.toLowerCase()}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive: true,
-        },
+      const { user, session } = await createLinkedTestUserWithSession(prisma, {
+        name: `Biz ${role}`,
+        email: `biz_${role.toLowerCase()}_${suffix}@littlecanada.local`,
+        role,
+        isActive: true,
       });
       createdUserIds.push(user.id);
-      const session = await createStaffSession(user.id, prisma);
       return session.rawToken;
     };
 

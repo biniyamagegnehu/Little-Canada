@@ -12,7 +12,13 @@ import {
 } from "@/features/auth/auth";
 import { getSessionCookieOptions } from "@/features/auth/cookies";
 import { assertSameOrigin } from "@/features/auth/csrf";
-import { hashPassword, verifyPassword } from "@/features/auth/password";
+import {
+  createLinkedTestUser,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  createUnlinkedLegacyTestUser,
+  MOCK_SUPABASE_CONFIG,
+} from "./helpers/auth-test-helpers";
 import { staffLoginSchema } from "@/features/auth/schemas";
 import {
   createStaffSession,
@@ -43,16 +49,103 @@ describe("Phase 2.1 — Backend Authentication Foundation", () => {
     await pool.end();
   });
 
-  it("hashes and verifies passwords using Argon2id and rejects wrong passwords", async () => {
-    const plain = "CafeShift#2026!";
-    const hash = await hashPassword(plain);
+  it("authenticates linked accounts via Supabase Auth and fails closed for unlinked accounts", async () => {
+    const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const mockUsers = new Map<string, { id: string; password: string }>();
+    const linkedUuid = createTestSupabaseAuthUserId();
+    const linked = await createLinkedTestUser(prisma, {
+      name: "Auth Test Linked",
+      email: `auth_linked_${suffix}@littlecanada.local`,
+      role: "STAFF",
+      isActive: true,
+      supabaseAuthUserId: linkedUuid,
+    });
+    createdUserIds.push(linked.id);
+    mockUsers.set(linked.email, { id: linkedUuid, password: "SupabaseSecret!1" });
 
-    assert.ok(hash.startsWith("$argon2id$"), "Expected Argon2id hash prefix");
-    assert.notEqual(hash, plain);
+    const unlinked = await createUnlinkedLegacyTestUser(prisma, {
+      name: "Auth Test Unlinked",
+      email: `auth_unlinked_${suffix}@littlecanada.local`,
+      role: "STAFF",
+      isActive: true,
+      passwordHash: null as unknown as string,
+    });
+    createdUserIds.push(unlinked.id);
 
-    assert.equal(await verifyPassword(hash, plain), true);
-    assert.equal(await verifyPassword(hash, "WrongPassword!"), false);
-    assert.equal(await verifyPassword("not-a-valid-hash", plain), false);
+    const supabaseOpts = {
+      config: MOCK_SUPABASE_CONFIG,
+      fetchFn: createMockSupabaseFetch({ users: mockUsers }),
+    };
+
+    // Valid linked credentials succeed
+    const ok = await authenticateStaffCredentials(
+      linked.email,
+      "SupabaseSecret!1",
+      prisma,
+      supabaseOpts,
+    );
+    assert.equal(ok.id, linked.id);
+    assert.equal(ok.role, "STAFF");
+
+    // Wrong password rejected
+    await assert.rejects(
+      () =>
+        authenticateStaffCredentials(
+          linked.email,
+          "WrongPassword!",
+          prisma,
+          supabaseOpts,
+        ),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.code === "UNAUTHORIZED" &&
+        err.statusCode === 401,
+    );
+
+    // UUID mismatch rejected
+    await assert.rejects(
+      () =>
+        authenticateStaffCredentials(
+          linked.email,
+          "SupabaseSecret!1",
+          prisma,
+          {
+            config: MOCK_SUPABASE_CONFIG,
+            fetchFn: (async (input: RequestInfo | URL) => {
+              const url = typeof input === "string" ? input : input.toString();
+              if (url.includes("/token?grant_type=password")) {
+                return Response.json({
+                  access_token: "mock-ephemeral",
+                  user: {
+                    id: createTestSupabaseAuthUserId(),
+                    email: linked.email,
+                  },
+                });
+              }
+              return new Response(null, { status: 204 });
+            }) as typeof fetch,
+          },
+        ),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.code === "UNAUTHORIZED" &&
+        err.statusCode === 401,
+    );
+
+    // Unlinked account fails closed (never falls back to Argon2, never calls Supabase)
+    await assert.rejects(
+      () =>
+        authenticateStaffCredentials(unlinked.email, "AnyPassword!", prisma, {
+          config: MOCK_SUPABASE_CONFIG,
+          fetchFn: (async () => {
+            throw new Error("Must not call Supabase for unlinked account");
+          }) as typeof fetch,
+        }),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.code === "UNAUTHORIZED" &&
+        err.statusCode === 401,
+    );
   });
 
   it("generates unique session tokens and deterministic SHA-256 hashes", () => {
@@ -71,16 +164,11 @@ describe("Phase 2.1 — Backend Authentication Foundation", () => {
 
   it("creates, validates, expires, and revokes database-backed staff sessions", async () => {
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const passwordHash = await hashPassword("StaffSecret!1");
-
-    const user = await prisma.user.create({
-      data: {
-        name: "Auth Test Staff",
-        email: `auth_test_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "STAFF",
-        isActive: true,
-      },
+    const user = await createLinkedTestUser(prisma, {
+      name: "Auth Test Staff",
+      email: `auth_test_${suffix}@littlecanada.local`,
+      role: "STAFF",
+      isActive: true,
     });
     createdUserIds.push(user.id);
 
@@ -134,29 +222,41 @@ describe("Phase 2.1 — Backend Authentication Foundation", () => {
 
   it("authenticates active staff credentials and returns generic errors on invalid credentials", async () => {
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const passwordHash = await hashPassword("KitchenPass!9");
+    const mockUsers = new Map<string, { id: string; password: string }>();
+    const kitchenUuid = createTestSupabaseAuthUserId();
 
-    const user = await prisma.user.create({
-      data: {
-        name: "Kitchen Lead",
-        email: `kitchen_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "KITCHEN",
-        isActive: true,
-      },
+    const user = await createLinkedTestUser(prisma, {
+      name: "Kitchen Lead",
+      email: `kitchen_${suffix}@littlecanada.local`,
+      role: "KITCHEN",
+      isActive: true,
+      supabaseAuthUserId: kitchenUuid,
     });
     createdUserIds.push(user.id);
+    mockUsers.set(user.email, { id: kitchenUuid, password: "KitchenPass!9" });
+
+    const supabaseOpts = {
+      config: MOCK_SUPABASE_CONFIG,
+      fetchFn: createMockSupabaseFetch({ users: mockUsers }),
+    };
 
     const authed = await authenticateStaffCredentials(
       `  KITCHEN_${suffix}@LittleCanada.Local `,
       "KitchenPass!9",
       prisma,
+      supabaseOpts,
     );
     assert.equal(authed.id, user.id);
     assert.equal(authed.role, "KITCHEN");
 
     await assert.rejects(
-      () => authenticateStaffCredentials(user.email, "WrongPass", prisma),
+      () =>
+        authenticateStaffCredentials(
+          user.email,
+          "WrongPass",
+          prisma,
+          supabaseOpts,
+        ),
       (err: unknown) =>
         err instanceof AppError &&
         err.code === "UNAUTHORIZED" &&
@@ -169,6 +269,7 @@ describe("Phase 2.1 — Backend Authentication Foundation", () => {
           "missing@littlecanada.local",
           "WrongPass",
           prisma,
+          supabaseOpts,
         ),
       (err: unknown) =>
         err instanceof AppError &&

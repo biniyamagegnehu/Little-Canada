@@ -9,7 +9,7 @@ import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { handleApiError, jsonSuccess } from "@/lib/utils/api-response";
 import { requireRequestRole } from "@/features/auth/auth";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
+import { createLinkedTestUserWithSession } from "./helpers/auth-test-helpers";
 import { ROLE_POLICIES } from "@/features/auth/permissions";
 import {
   createStaffSession,
@@ -67,24 +67,19 @@ describe("Phase 2.3 — Role-Based Authorization & Protected Routes", () => {
     prisma = new PrismaClient({ adapter });
 
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const passwordHash = await hashPassword("RbacTest#2026!");
 
     const createUserWithSession = async (
       role: UserRole,
       isActive = true,
       label = role.toLowerCase(),
     ) => {
-      const user = await prisma.user.create({
-        data: {
-          name: `RBAC ${label}`,
-          email: `rbac_${label}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive,
-        },
+      const { user, session } = await createLinkedTestUserWithSession(prisma, {
+        name: `RBAC ${label}`,
+        email: `rbac_${label}_${suffix}@littlecanada.local`,
+        role,
+        isActive,
       });
       createdUserIds.push(user.id);
-      const session = await createStaffSession(user.id, prisma);
       return { user, session };
     };
 

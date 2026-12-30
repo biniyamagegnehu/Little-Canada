@@ -15,7 +15,12 @@ import {
   getNavItemsForRole,
   getRoleHomeRoute,
 } from "@/features/auth/navigation";
-import { hashPassword } from "@/features/auth/password";
+import {
+  createLinkedTestUser,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  withMockedSupabaseEnv,
+} from "./helpers/auth-test-helpers";
 import { ROLE_POLICIES } from "@/features/auth/permissions";
 import {
   resolveLoginRedirect,
@@ -30,6 +35,8 @@ describe("Phase 2.7 — End-to-End Authentication & Authorization Integration Fl
   let pool: Pool;
   let prisma: PrismaClient;
   const createdUserIds: string[] = [];
+  const mockUsers = new Map<string, { id: string; password: string }>();
+  const mockFetch = createMockSupabaseFetch({ users: mockUsers });
   const password = "Milestone2Verify#2026!";
   const emailsByRole: Record<UserRole, string> = {
     ADMIN: "",
@@ -43,20 +50,19 @@ describe("Phase 2.7 — End-to-End Authentication & Authorization Integration Fl
     prisma = new PrismaClient({ adapter });
 
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const passwordHash = await hashPassword(password);
 
     for (const role of ["ADMIN", "STAFF", "KITCHEN"] as const) {
-      const user = await prisma.user.create({
-        data: {
-          name: `E2E ${role}`,
-          email: `e2e_${role.toLowerCase()}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive: true,
-        },
+      const uuid = createTestSupabaseAuthUserId();
+      const user = await createLinkedTestUser(prisma, {
+        name: `E2E ${role}`,
+        email: `e2e_${role.toLowerCase()}_${suffix}@littlecanada.local`,
+        role,
+        isActive: true,
+        supabaseAuthUserId: uuid,
       });
       createdUserIds.push(user.id);
       emailsByRole[role] = user.email;
+      mockUsers.set(user.email, { id: uuid, password });
     }
   });
 
@@ -91,7 +97,9 @@ describe("Phase 2.7 — End-to-End Authentication & Authorization Integration Fl
         });
 
         if (path === "/api/auth/login") {
-          const res = await loginPost(req);
+          const res = await withMockedSupabaseEnv(mockFetch, () =>
+            loginPost(req),
+          );
           const cookie = res.cookies.get(SESSION_COOKIE_NAME);
           if (cookie?.value) {
             sessionToken = cookie.value;

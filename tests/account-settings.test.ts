@@ -8,9 +8,13 @@ import type { UserRole } from "@/generated/prisma/enums";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { authenticateStaffCredentials } from "@/features/auth/auth";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
 import {
-  createStaffSession,
+  createLinkedTestUserWithSession,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  withMockedSupabaseEnv,
+} from "./helpers/auth-test-helpers";
+import {
   validateStaffSession,
 } from "@/features/auth/session";
 import { GET as accountGet } from "@/app/api/admin/account/route";
@@ -50,6 +54,8 @@ describe("Phase 16 — ADMIN Personal Account Settings", () => {
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   const createdUserIds: string[] = [];
+  const mockUsers = new Map<string, { id: string; password: string }>();
+  const mockFetch = createMockSupabaseFetch({ users: mockUsers });
   let adminId = "";
   let adminEmail = "";
   let adminToken = "";
@@ -62,20 +68,18 @@ describe("Phase 16 — ADMIN Personal Account Settings", () => {
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("AccountSeed#2026");
     const createRoleUser = async (role: UserRole, label = role.toLowerCase()) => {
       const email = `acct_${label}_${suffix}@littlecanada.local`;
-      const user = await prisma.user.create({
-        data: {
-          name: `Acct ${label}`,
-          email,
-          passwordHash,
-          role,
-          isActive: true,
-        },
+      const uuid = createTestSupabaseAuthUserId();
+      const { user, session } = await createLinkedTestUserWithSession(prisma, {
+        name: `Acct ${label}`,
+        email,
+        role,
+        isActive: true,
+        supabaseAuthUserId: uuid,
       });
       createdUserIds.push(user.id);
-      const session = await createStaffSession(user.id, prisma);
+      mockUsers.set(email, { id: uuid, password: "AccountSeed#2026" });
       return { user, email, token: session.rawToken };
     };
 
@@ -188,172 +192,176 @@ describe("Phase 16 — ADMIN Personal Account Settings", () => {
   it("validates and updates own email, rejects wrong password/duplicate/mismatch, and ignores spoofed userId", async () => {
     const newAdminEmail = `admin_updated_${suffix}@littlecanada.local`;
 
-    // Wrong password -> 401
-    assert.equal(
-      (
-        await emailPatch(
-          makeRequest("/api/admin/account/email", {
-            method: "PATCH",
-            token: adminToken,
-            body: {
-              currentPassword: "WrongPassword1",
-              newEmail: newAdminEmail,
-              confirmNewEmail: newAdminEmail,
-            },
-          }),
-        )
-      ).status,
-      401,
-    );
+    await withMockedSupabaseEnv(mockFetch, async () => {
+      // Wrong password -> 401
+      assert.equal(
+        (
+          await emailPatch(
+            makeRequest("/api/admin/account/email", {
+              method: "PATCH",
+              token: adminToken,
+              body: {
+                currentPassword: "WrongPassword1",
+                newEmail: newAdminEmail,
+                confirmNewEmail: newAdminEmail,
+              },
+            }),
+          )
+        ).status,
+        401,
+      );
 
-    // Mismatched confirmation -> 400
-    assert.equal(
-      (
-        await emailPatch(
-          makeRequest("/api/admin/account/email", {
-            method: "PATCH",
-            token: adminToken,
-            body: {
-              currentPassword: "AccountSeed#2026",
-              newEmail: newAdminEmail,
-              confirmNewEmail: `other_${suffix}@littlecanada.local`,
-            },
-          }),
-        )
-      ).status,
-      400,
-    );
+      // Mismatched confirmation -> 400
+      assert.equal(
+        (
+          await emailPatch(
+            makeRequest("/api/admin/account/email", {
+              method: "PATCH",
+              token: adminToken,
+              body: {
+                currentPassword: "AccountSeed#2026",
+                newEmail: newAdminEmail,
+                confirmNewEmail: `other_${suffix}@littlecanada.local`,
+              },
+            }),
+          )
+        ).status,
+        400,
+      );
 
-    // Duplicate email -> 409
-    assert.equal(
-      (
-        await emailPatch(
-          makeRequest("/api/admin/account/email", {
-            method: "PATCH",
-            token: adminToken,
-            body: {
-              currentPassword: "AccountSeed#2026",
-              newEmail: otherEmail,
-              confirmNewEmail: otherEmail,
-            },
-          }),
-        )
-      ).status,
-      409,
-    );
+      // Duplicate email -> 409
+      assert.equal(
+        (
+          await emailPatch(
+            makeRequest("/api/admin/account/email", {
+              method: "PATCH",
+              token: adminToken,
+              body: {
+                currentPassword: "AccountSeed#2026",
+                newEmail: otherEmail,
+                confirmNewEmail: otherEmail,
+              },
+            }),
+          )
+        ).status,
+        409,
+      );
 
-    // Valid update (with spoofed userId ignored) -> updates ONLY session owner
-    const okRes = await emailPatch(
-      makeRequest("/api/admin/account/email", {
-        method: "PATCH",
-        token: adminToken,
-        body: {
-          userId: "someone-else-id",
-          currentPassword: "AccountSeed#2026",
-          newEmail: newAdminEmail,
-          confirmNewEmail: newAdminEmail,
-        },
-      }),
-    );
-    assert.equal(okRes.status, 200);
-    const updated = (await okRes.json()).data.account;
-    assert.equal(updated.id, adminId);
-    assert.equal(updated.email, newAdminEmail);
-    adminEmail = newAdminEmail;
+      // Valid update (with spoofed userId ignored) -> updates ONLY session owner
+      const okRes = await emailPatch(
+        makeRequest("/api/admin/account/email", {
+          method: "PATCH",
+          token: adminToken,
+          body: {
+            userId: "someone-else-id",
+            currentPassword: "AccountSeed#2026",
+            newEmail: newAdminEmail,
+            confirmNewEmail: newAdminEmail,
+          },
+        }),
+      );
+      assert.equal(okRes.status, 200);
+      const updated = (await okRes.json()).data.account;
+      assert.equal(updated.id, adminId);
+      assert.equal(updated.email, newAdminEmail);
+      adminEmail = newAdminEmail;
 
-    // Can authenticate with the new email
-    const authed = await authenticateStaffCredentials(
-      adminEmail,
-      "AccountSeed#2026",
-      prisma,
-    );
-    assert.equal(authed.id, adminId);
+      // Can authenticate with the new email
+      const authed = await authenticateStaffCredentials(
+        adminEmail,
+        "AccountSeed#2026",
+        prisma,
+      );
+      assert.equal(authed.id, adminId);
+    });
   });
 
-  it("validates and changes own password, hashes with Argon2id, and revokes all active sessions", async () => {
-    // Wrong current password -> 401
-    assert.equal(
-      (
-        await passwordPost(
-          makeRequest("/api/admin/account/password", {
-            method: "POST",
-            token: adminToken,
-            body: {
-              currentPassword: "WrongPassword1",
-              newPassword: "NewStrongPassword9",
-              confirmNewPassword: "NewStrongPassword9",
-            },
-          }),
-        )
-      ).status,
-      401,
-    );
+  it("validates and changes own password via Supabase Auth and revokes all active sessions", async () => {
+    await withMockedSupabaseEnv(mockFetch, async () => {
+      // Wrong current password -> 401
+      assert.equal(
+        (
+          await passwordPost(
+            makeRequest("/api/admin/account/password", {
+              method: "POST",
+              token: adminToken,
+              body: {
+                currentPassword: "WrongPassword1",
+                newPassword: "NewStrongPassword9",
+                confirmNewPassword: "NewStrongPassword9",
+              },
+            }),
+          )
+        ).status,
+        401,
+      );
 
-    // Weak password -> 400
-    assert.equal(
-      (
-        await passwordPost(
-          makeRequest("/api/admin/account/password", {
-            method: "POST",
-            token: adminToken,
-            body: {
-              currentPassword: "AccountSeed#2026",
-              newPassword: "short",
-              confirmNewPassword: "short",
-            },
-          }),
-        )
-      ).status,
-      400,
-    );
+      // Weak password -> 400
+      assert.equal(
+        (
+          await passwordPost(
+            makeRequest("/api/admin/account/password", {
+              method: "POST",
+              token: adminToken,
+              body: {
+                currentPassword: "AccountSeed#2026",
+                newPassword: "short",
+                confirmNewPassword: "short",
+              },
+            }),
+          )
+        ).status,
+        400,
+      );
 
-    // Mismatch -> 400
-    assert.equal(
-      (
-        await passwordPost(
-          makeRequest("/api/admin/account/password", {
-            method: "POST",
-            token: adminToken,
-            body: {
-              currentPassword: "AccountSeed#2026",
-              newPassword: "NewStrongPassword9",
-              confirmNewPassword: "DifferentPassword9",
-            },
-          }),
-        )
-      ).status,
-      400,
-    );
+      // Mismatch -> 400
+      assert.equal(
+        (
+          await passwordPost(
+            makeRequest("/api/admin/account/password", {
+              method: "POST",
+              token: adminToken,
+              body: {
+                currentPassword: "AccountSeed#2026",
+                newPassword: "NewStrongPassword9",
+                confirmNewPassword: "DifferentPassword9",
+              },
+            }),
+          )
+        ).status,
+        400,
+      );
 
-    // Valid password change -> 200, revokes active sessions
-    const okRes = await passwordPost(
-      makeRequest("/api/admin/account/password", {
-        method: "POST",
-        token: adminToken,
-        body: {
-          currentPassword: "AccountSeed#2026",
-          newPassword: "NewStrongPassword9",
-          confirmNewPassword: "NewStrongPassword9",
-        },
-      }),
-    );
-    assert.equal(okRes.status, 200);
-    const json = await okRes.json();
-    assert.equal(json.data.changed, true);
-    assert.ok(json.data.revokedSessions >= 1);
+      // Valid password change -> 200, revokes active sessions
+      const okRes = await passwordPost(
+        makeRequest("/api/admin/account/password", {
+          method: "POST",
+          token: adminToken,
+          body: {
+            currentPassword: "AccountSeed#2026",
+            newPassword: "NewStrongPassword9",
+            confirmNewPassword: "NewStrongPassword9",
+          },
+        }),
+      );
+      assert.equal(okRes.status, 200);
+      const json = await okRes.json();
+      assert.equal(json.data.changed, true);
+      assert.ok(json.data.revokedSessions >= 1);
 
-    // Old session revoked
-    assert.equal(await validateStaffSession(adminToken, prisma), null);
+      // Old session revoked
+      assert.equal(await validateStaffSession(adminToken, prisma), null);
 
-    // Old password rejected, new password accepted
-    await assert.rejects(
-      authenticateStaffCredentials(adminEmail, "AccountSeed#2026", prisma),
-    );
-    const authed = await authenticateStaffCredentials(
-      adminEmail,
-      "NewStrongPassword9",
-      prisma,
-    );
-    assert.equal(authed.id, adminId);
+      // Old password rejected, new password accepted
+      await assert.rejects(
+        authenticateStaffCredentials(adminEmail, "AccountSeed#2026", prisma),
+      );
+      const authed = await authenticateStaffCredentials(
+        adminEmail,
+        "NewStrongPassword9",
+        prisma,
+      );
+      assert.equal(authed.id, adminId);
+    });
   });
 });

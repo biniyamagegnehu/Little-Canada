@@ -6,7 +6,12 @@ import { Pool } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
+import {
+  createLinkedTestUser,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  withMockedSupabaseEnv,
+} from "./helpers/auth-test-helpers";
 import { hashSessionToken } from "@/features/auth/session";
 import { POST as loginPost } from "@/app/api/auth/login/route";
 import { POST as logoutPost } from "@/app/api/auth/logout/route";
@@ -33,6 +38,8 @@ describe("Phase 2.2 — Staff Authentication API Route Handlers", () => {
   let pool: Pool;
   let prisma: PrismaClient;
   const createdUserIds: string[] = [];
+  const mockUsers = new Map<string, { id: string; password: string }>();
+  const mockFetch = createMockSupabaseFetch({ users: mockUsers });
   let activeEmail = "";
   let inactiveEmail = "";
   const rawPassword = "CafeShift#2026!";
@@ -43,31 +50,30 @@ describe("Phase 2.2 — Staff Authentication API Route Handlers", () => {
     prisma = new PrismaClient({ adapter });
 
     const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const passwordHash = await hashPassword(rawPassword);
+    const activeUuid = createTestSupabaseAuthUserId();
+    const inactiveUuid = createTestSupabaseAuthUserId();
 
-    const activeUser = await prisma.user.create({
-      data: {
-        name: "API Test Staff",
-        email: `api_staff_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "STAFF",
-        isActive: true,
-      },
+    const activeUser = await createLinkedTestUser(prisma, {
+      name: "API Test Staff",
+      email: `api_staff_${suffix}@littlecanada.local`,
+      role: "STAFF",
+      isActive: true,
+      supabaseAuthUserId: activeUuid,
     });
     createdUserIds.push(activeUser.id);
     activeEmail = activeUser.email;
+    mockUsers.set(activeEmail, { id: activeUuid, password: rawPassword });
 
-    const inactiveUser = await prisma.user.create({
-      data: {
-        name: "API Inactive Staff",
-        email: `api_inactive_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "KITCHEN",
-        isActive: false,
-      },
+    const inactiveUser = await createLinkedTestUser(prisma, {
+      name: "API Inactive Staff",
+      email: `api_inactive_${suffix}@littlecanada.local`,
+      role: "KITCHEN",
+      isActive: false,
+      supabaseAuthUserId: inactiveUuid,
     });
     createdUserIds.push(inactiveUser.id);
     inactiveEmail = inactiveUser.email;
+    mockUsers.set(inactiveEmail, { id: inactiveUuid, password: rawPassword });
   });
 
   after(async () => {
@@ -85,7 +91,7 @@ describe("Phase 2.2 — Staff Authentication API Route Handlers", () => {
       "http://localhost:3000/api/auth/login",
       JSON.stringify({ email: activeEmail, password: rawPassword }),
     );
-    const res = await loginPost(req);
+    const res = await withMockedSupabaseEnv(mockFetch, () => loginPost(req));
     assert.equal(res.status, 200);
 
     const json = await res.json();
@@ -118,31 +124,37 @@ describe("Phase 2.2 — Staff Authentication API Route Handlers", () => {
   });
 
   it("returns identical generic 401 for wrong password, unknown email, and inactive user", async () => {
-    const wrongPassRes = await loginPost(
-      makeJsonPost(
-        "http://localhost:3000/api/auth/login",
-        JSON.stringify({ email: activeEmail, password: "WrongPassword!" }),
+    const wrongPassRes = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makeJsonPost(
+          "http://localhost:3000/api/auth/login",
+          JSON.stringify({ email: activeEmail, password: "WrongPassword!" }),
+        ),
       ),
     );
     assert.equal(wrongPassRes.status, 401);
     const wrongPassJson = await wrongPassRes.json();
 
-    const unknownEmailRes = await loginPost(
-      makeJsonPost(
-        "http://localhost:3000/api/auth/login",
-        JSON.stringify({
-          email: "nobody@littlecanada.local",
-          password: rawPassword,
-        }),
+    const unknownEmailRes = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makeJsonPost(
+          "http://localhost:3000/api/auth/login",
+          JSON.stringify({
+            email: "nobody@littlecanada.local",
+            password: rawPassword,
+          }),
+        ),
       ),
     );
     assert.equal(unknownEmailRes.status, 401);
     const unknownEmailJson = await unknownEmailRes.json();
 
-    const inactiveRes = await loginPost(
-      makeJsonPost(
-        "http://localhost:3000/api/auth/login",
-        JSON.stringify({ email: inactiveEmail, password: rawPassword }),
+    const inactiveRes = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makeJsonPost(
+          "http://localhost:3000/api/auth/login",
+          JSON.stringify({ email: inactiveEmail, password: rawPassword }),
+        ),
       ),
     );
     assert.equal(inactiveRes.status, 401);
@@ -190,10 +202,12 @@ describe("Phase 2.2 — Staff Authentication API Route Handlers", () => {
     assert.ok(missingRes.headers.get("cache-control")?.includes("no-store"));
 
     // Login to get a valid session cookie
-    const loginRes = await loginPost(
-      makeJsonPost(
-        "http://localhost:3000/api/auth/login",
-        JSON.stringify({ email: activeEmail, password: rawPassword }),
+    const loginRes = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makeJsonPost(
+          "http://localhost:3000/api/auth/login",
+          JSON.stringify({ email: activeEmail, password: rawPassword }),
+        ),
       ),
     );
     const token = loginRes.cookies.get(SESSION_COOKIE_NAME)?.value ?? "";
@@ -233,10 +247,12 @@ describe("Phase 2.2 — Staff Authentication API Route Handlers", () => {
   });
 
   it("logs out safely, revokes DB session, clears cookie, and rejects cross-origin logout", async () => {
-    const loginRes = await loginPost(
-      makeJsonPost(
-        "http://localhost:3000/api/auth/login",
-        JSON.stringify({ email: activeEmail, password: rawPassword }),
+    const loginRes = await withMockedSupabaseEnv(mockFetch, () =>
+      loginPost(
+        makeJsonPost(
+          "http://localhost:3000/api/auth/login",
+          JSON.stringify({ email: activeEmail, password: rawPassword }),
+        ),
       ),
     );
     const token = loginRes.cookies.get(SESSION_COOKIE_NAME)?.value ?? "";

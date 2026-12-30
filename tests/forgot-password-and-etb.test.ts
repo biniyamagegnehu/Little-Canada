@@ -8,7 +8,12 @@ import { formatEtb, formatEtbCompact } from "@/lib/utils/currency";
 import { formatCurrency } from "@/features/menu/menu-client";
 import { formatReportCurrency } from "@/features/reports/reports-client";
 import { authenticateStaffCredentials } from "@/features/auth/auth";
-import { hashPassword } from "@/features/auth/password";
+import {
+  createLinkedTestUser,
+  createMockSupabaseFetch,
+  createTestSupabaseAuthUserId,
+  MOCK_SUPABASE_CONFIG,
+} from "./helpers/auth-test-helpers";
 import {
   completeAdminPasswordReset,
   hashResetToken,
@@ -25,6 +30,11 @@ describe("Phase 17 — ADMIN Forgot Password & ETB Currency", () => {
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   const createdUserIds: string[] = [];
+  const mockUsers = new Map<string, { id: string; password: string }>();
+  const supabaseOpts = {
+    config: MOCK_SUPABASE_CONFIG,
+    fetchFn: createMockSupabaseFetch({ users: mockUsers }),
+  };
   let adminId = "";
   let adminEmail = "";
   let staffEmail = "";
@@ -34,28 +44,24 @@ describe("Phase 17 — ADMIN Forgot Password & ETB Currency", () => {
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("InitialAdmin#2026");
-    const admin = await prisma.user.create({
-      data: {
-        name: "Reset Admin",
-        email: `reset_admin_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "ADMIN",
-        isActive: true,
-      },
+    const adminUuid = createTestSupabaseAuthUserId();
+    const admin = await createLinkedTestUser(prisma, {
+      name: "Reset Admin",
+      email: `reset_admin_${suffix}@littlecanada.local`,
+      role: "ADMIN",
+      isActive: true,
+      supabaseAuthUserId: adminUuid,
     });
     createdUserIds.push(admin.id);
     adminId = admin.id;
     adminEmail = admin.email;
+    mockUsers.set(adminEmail, { id: adminUuid, password: "InitialAdmin#2026" });
 
-    const staff = await prisma.user.create({
-      data: {
-        name: "Reset Staff",
-        email: `reset_staff_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "STAFF",
-        isActive: true,
-      },
+    const staff = await createLinkedTestUser(prisma, {
+      name: "Reset Staff",
+      email: `reset_staff_${suffix}@littlecanada.local`,
+      role: "STAFF",
+      isActive: true,
     });
     createdUserIds.push(staff.id);
     staffEmail = staff.email;
@@ -171,6 +177,7 @@ describe("Phase 17 — ADMIN Forgot Password & ETB Currency", () => {
       token,
       "NewAdmin#2027",
       prisma,
+      supabaseOpts,
     );
     assert.equal(done.reset, true);
     assert.ok(done.revokedSessions >= 1);
@@ -181,17 +188,28 @@ describe("Phase 17 — ADMIN Forgot Password & ETB Currency", () => {
 
     // Reused token rejected
     await assert.rejects(
-      completeAdminPasswordReset(token, "AnotherPass#2028", prisma),
+      completeAdminPasswordReset(
+        token,
+        "AnotherPass#2028",
+        prisma,
+        supabaseOpts,
+      ),
     );
 
     // Old password fails, new password succeeds
     await assert.rejects(
-      authenticateStaffCredentials(adminEmail, "InitialAdmin#2026", prisma),
+      authenticateStaffCredentials(
+        adminEmail,
+        "InitialAdmin#2026",
+        prisma,
+        supabaseOpts,
+      ),
     );
     const authed = await authenticateStaffCredentials(
       adminEmail,
       "NewAdmin#2027",
       prisma,
+      supabaseOpts,
     );
     assert.equal(authed.id, adminId);
 

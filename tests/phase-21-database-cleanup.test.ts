@@ -5,7 +5,7 @@ import { Pool } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { cleanupExpiredRecords } from "@/lib/db/cleanup-expired";
-import { hashPassword } from "@/features/auth/password";
+import { createLinkedTestUser } from "./helpers/auth-test-helpers";
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -25,15 +25,11 @@ describe("Phase 21 — Safe Expired-Record Cleanup (DB-7)", () => {
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("CleanupTest#2026");
-    const user = await prisma.user.create({
-      data: {
-        name: "Cleanup Test User",
-        email: `cleanup_${suffix}@littlecanada.local`,
-        passwordHash,
-        role: "ADMIN",
-        isActive: true,
-      },
+    const user = await createLinkedTestUser(prisma, {
+      name: "Cleanup Test User",
+      email: `cleanup_${suffix}@littlecanada.local`,
+      role: "ADMIN",
+      isActive: true,
     });
     userId = user.id;
   });

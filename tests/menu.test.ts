@@ -9,8 +9,7 @@ import { PrismaClient } from "@/generated/prisma/client";
 import type { UserRole } from "@/generated/prisma/enums";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 import { SESSION_COOKIE_NAME } from "@/features/auth/cookies";
-import { hashPassword } from "@/features/auth/password";
-import { createStaffSession } from "@/features/auth/session";
+import { createLinkedTestUserWithSession } from "./helpers/auth-test-helpers";
 import { GET as publicMenuGet } from "@/app/api/menu/route";
 import {
   GET as listCategoriesGet,
@@ -83,19 +82,14 @@ describe("Phase 3.1 — Menu Management Backend", () => {
     const adapter = new PrismaPg(pool);
     prisma = new PrismaClient({ adapter });
 
-    const passwordHash = await hashPassword("MenuTest#2026!");
     const createRoleUser = async (role: UserRole) => {
-      const user = await prisma.user.create({
-        data: {
-          name: `Menu ${role}`,
-          email: `menu_${role.toLowerCase()}_${suffix}@littlecanada.local`,
-          passwordHash,
-          role,
-          isActive: true,
-        },
+      const { user, session } = await createLinkedTestUserWithSession(prisma, {
+        name: `Menu ${role}`,
+        email: `menu_${role.toLowerCase()}_${suffix}@littlecanada.local`,
+        role,
+        isActive: true,
       });
       createdUserIds.push(user.id);
-      const session = await createStaffSession(user.id, prisma);
       return session.rawToken;
     };
 
