@@ -2,8 +2,12 @@ import "server-only";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { AppError } from "@/lib/errors/app-error";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { hashPassword, verifyPassword } from "@/features/auth/password";
 import { revokeAllUserSessions } from "@/features/auth/session";
+import {
+  updateSupabaseAuthUser,
+  verifyPasswordWithSupabase,
+  type SupabaseAuthRequestOptions,
+} from "@/features/auth/supabase-auth";
 import type {
   ChangeEmailInput,
   ChangePasswordInput,
@@ -61,15 +65,16 @@ export async function changeAccountEmail(
   userId: string,
   input: ChangeEmailInput,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<AccountProfileDto> {
   const user = await prismaClient.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
+      supabaseAuthUserId: true,
       name: true,
       email: true,
       role: true,
-      passwordHash: true,
       createdAt: true,
     },
   });
@@ -78,10 +83,23 @@ export async function changeAccountEmail(
     throw new AppError("Account not found.", "NOT_FOUND", 404);
   }
 
-  const passwordValid = await verifyPassword(
-    user.passwordHash,
+  if (user.supabaseAuthUserId === null) {
+    throw new AppError(
+      "This account is not linked to the authentication provider.",
+      "FORBIDDEN",
+      403,
+    );
+  }
+
+  const verified = await verifyPasswordWithSupabase(
+    user.email,
     input.currentPassword,
+    supabaseOptions,
   );
+  const passwordValid =
+    verified !== null &&
+    verified.supabaseAuthUserId === user.supabaseAuthUserId;
+
   if (!passwordValid) {
     throw new AppError(
       "Current password is incorrect.",
@@ -109,6 +127,13 @@ export async function changeAccountEmail(
       409,
     );
   }
+
+  const supabaseAuthUserId = user.supabaseAuthUserId;
+  await updateSupabaseAuthUser(
+    supabaseAuthUserId,
+    { email: input.newEmail, emailConfirm: true },
+    supabaseOptions,
+  );
 
   try {
     const updated = await prismaClient.user.update({
@@ -138,6 +163,18 @@ export async function changeAccountEmail(
 
     return toProfileDto(updated);
   } catch (error) {
+    try {
+      await updateSupabaseAuthUser(
+        supabaseAuthUserId,
+        { email: user.email, emailConfirm: true },
+        supabaseOptions,
+      );
+    } catch {
+      console.warn(
+        `[account-settings] Compensating email restore failed for userId=${userId} supabaseAuthUserId=${supabaseAuthUserId}. Manual reconciliation required.`,
+      );
+    }
+
     if (isUniqueConstraintError(error)) {
       throw new AppError(
         "An account with this email address already exists.",
@@ -153,12 +190,14 @@ export async function changeAccountPassword(
   userId: string,
   input: ChangePasswordInput,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<{ changed: true; revokedSessions: number }> {
   const user = await prismaClient.user.findUnique({
     where: { id: userId },
     select: {
       id: true,
-      passwordHash: true,
+      email: true,
+      supabaseAuthUserId: true,
     },
   });
 
@@ -166,10 +205,23 @@ export async function changeAccountPassword(
     throw new AppError("Account not found.", "NOT_FOUND", 404);
   }
 
-  const passwordValid = await verifyPassword(
-    user.passwordHash,
+  if (user.supabaseAuthUserId === null) {
+    throw new AppError(
+      "This account is not linked to the authentication provider.",
+      "FORBIDDEN",
+      403,
+    );
+  }
+
+  const verified = await verifyPasswordWithSupabase(
+    user.email,
     input.currentPassword,
+    supabaseOptions,
   );
+  const passwordValid =
+    verified !== null &&
+    verified.supabaseAuthUserId === user.supabaseAuthUserId;
+
   if (!passwordValid) {
     throw new AppError(
       "Current password is incorrect.",
@@ -178,14 +230,25 @@ export async function changeAccountPassword(
     );
   }
 
-  const nextHash = await hashPassword(input.newPassword);
+  await updateSupabaseAuthUser(
+    user.supabaseAuthUserId,
+    { password: input.newPassword },
+    supabaseOptions,
+  );
 
-  await prismaClient.user.update({
-    where: { id: userId },
-    data: { passwordHash: nextHash },
-  });
-
-  const revokedSessions = await revokeAllUserSessions(userId, prismaClient);
+  let revokedSessions: number;
+  try {
+    revokedSessions = await revokeAllUserSessions(userId, prismaClient);
+  } catch {
+    console.warn(
+      `[account-settings] Password updated but session revocation failed for userId=${userId}.`,
+    );
+    throw new AppError(
+      "Your password may have been updated, but existing sessions could not be revoked. Please sign out and sign in again with your new password.",
+      "INTERNAL_ERROR",
+      500,
+    );
+  }
 
   await prismaClient.auditLog.create({
     data: {

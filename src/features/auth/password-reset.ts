@@ -5,9 +5,12 @@ import { AppError } from "@/lib/errors/app-error";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { publicEnv } from "@/lib/config/env";
 import { sendPasswordResetEmail } from "@/features/auth/email";
-import { hashPassword } from "@/features/auth/password";
 import { emailSchema } from "@/features/auth/schemas";
 import { revokeAllUserSessions } from "@/features/auth/session";
+import {
+  updateSupabaseAuthUser,
+  type SupabaseAuthRequestOptions,
+} from "@/features/auth/supabase-auth";
 
 const RESET_TOKEN_BYTES = 32;
 export const RESET_TOKEN_TTL_MINUTES = 30;
@@ -203,13 +206,13 @@ export async function requestAdminPasswordReset(
 
 /**
  * Validates and atomically consumes a single-use ADMIN reset token,
- * hashes the new password with Argon2id, revokes all active sessions, and audits.
+ * updates the password in Supabase Auth, revokes all active sessions, and audits.
  */
 export async function completeAdminPasswordReset(
   rawToken: string,
   newPassword: string,
   prismaClient: PrismaClient = getPrismaClient(),
-  hashPasswordFn: (plainTextPassword: string) => Promise<string> = hashPassword,
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<{ reset: true; revokedSessions: number }> {
   const token = rawToken.trim();
   if (!token) {
@@ -219,8 +222,7 @@ export async function completeAdminPasswordReset(
   const tokenHash = hashResetToken(token);
   const now = new Date();
 
-  // Preliminary validation BEFORE expensive Argon2id hashing so bogus,
-  // expired, used, or non-ADMIN tokens cannot trigger CPU/memory exhaustion.
+  // Preliminary validation BEFORE claiming token or calling Supabase Auth.
   const existing = await prismaClient.passwordResetToken.findUnique({
     where: { tokenHash },
     select: {
@@ -228,7 +230,7 @@ export async function completeAdminPasswordReset(
       userId: true,
       expiresAt: true,
       usedAt: true,
-      user: { select: { role: true, isActive: true } },
+      user: { select: { role: true, isActive: true, supabaseAuthUserId: true } },
     },
   });
 
@@ -237,46 +239,79 @@ export async function completeAdminPasswordReset(
     existing.usedAt !== null ||
     existing.expiresAt <= now ||
     !existing.user.isActive ||
-    existing.user.role !== "ADMIN"
+    existing.user.role !== "ADMIN" ||
+    existing.user.supabaseAuthUserId === null
   ) {
     throw new AppError(INVALID_RESET_TOKEN_MESSAGE, "BAD_REQUEST", 400);
   }
 
-  const passwordHash = await hashPasswordFn(newPassword);
-
-  const result = await prismaClient.$transaction(async (tx) => {
-    const claimNow = new Date();
-
-    // Atomic single-use claim prevents concurrent reuse
-    const claimed = await tx.passwordResetToken.updateMany({
-      where: {
-        id: existing.id,
-        usedAt: null,
-        expiresAt: { gt: claimNow },
-      },
-      data: { usedAt: claimNow },
-    });
-
-    if (claimed.count !== 1) {
-      throw new AppError(INVALID_RESET_TOKEN_MESSAGE, "BAD_REQUEST", 400);
-    }
-
-    await tx.user.update({
-      where: { id: existing.userId },
-      data: { passwordHash },
-    });
-
-    return existing.userId;
+  const claimNow = new Date();
+  // Atomically claim the single-use reset token first.
+  const claimed = await prismaClient.passwordResetToken.updateMany({
+    where: {
+      id: existing.id,
+      usedAt: null,
+      expiresAt: { gt: claimNow },
+    },
+    data: { usedAt: claimNow },
   });
 
-  const revokedSessions = await revokeAllUserSessions(result, prismaClient);
+  if (claimed.count !== 1) {
+    throw new AppError(INVALID_RESET_TOKEN_MESSAGE, "BAD_REQUEST", 400);
+  }
+
+  try {
+    await updateSupabaseAuthUser(
+      existing.user.supabaseAuthUserId,
+      { password: newPassword },
+      supabaseOptions,
+    );
+  } catch (error) {
+    const isTimeout =
+      error instanceof AppError && error.statusCode === 504;
+    if (!isTimeout) {
+      // Definite rejection/failure: release token so admin can retry safely.
+      await prismaClient.passwordResetToken
+        .updateMany({
+          where: { id: existing.id, usedAt: claimNow },
+          data: { usedAt: null },
+        })
+        .catch(() => {
+          console.warn(
+            `[password-reset] Failed to release reset tokenId=${existing.id} after Supabase rejection.`,
+          );
+        });
+    } else {
+      // Timeout outcome is unknown: keep token claimed to prevent duplicate blind retries.
+      console.warn(
+        `[password-reset] Supabase password update timed out for userId=${existing.userId}; token kept claimed for safety.`,
+      );
+    }
+    throw error;
+  }
+
+  const userId = existing.userId;
+
+  let revokedSessions: number;
+  try {
+    revokedSessions = await revokeAllUserSessions(userId, prismaClient);
+  } catch {
+    console.warn(
+      `[password-reset] Password reset completed but session revocation failed for userId=${userId}.`,
+    );
+    throw new AppError(
+      "Your password may have been reset, but existing sessions could not be revoked. Please sign out and sign in again with your new password.",
+      "INTERNAL_ERROR",
+      500,
+    );
+  }
 
   await prismaClient.auditLog.create({
     data: {
-      userId: result,
+      userId,
       action: "ADMIN_PASSWORD_RESET_COMPLETED",
       entityType: "User",
-      entityId: result,
+      entityId: userId,
       metadata: { revokedSessions },
     },
   });

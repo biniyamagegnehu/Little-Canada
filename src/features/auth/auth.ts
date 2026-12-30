@@ -9,9 +9,12 @@ import {
   getSessionTokenFromCookies,
   SESSION_COOKIE_NAME,
 } from "@/features/auth/cookies";
-import { verifyPassword } from "@/features/auth/password";
 import { emailSchema } from "@/features/auth/schemas";
 import { validateStaffSession } from "@/features/auth/session";
+import {
+  verifyPasswordWithSupabase,
+  type SupabaseAuthRequestOptions,
+} from "@/features/auth/supabase-auth";
 import type { AuthenticatedStaffUser } from "@/features/auth/types";
 
 const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password.";
@@ -25,6 +28,7 @@ export async function authenticateStaffCredentials(
   emailInput: string,
   plainTextPassword: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<AuthenticatedStaffUser> {
   const parsedEmail = emailSchema.safeParse(emailInput);
   if (!parsedEmail.success || !plainTextPassword) {
@@ -35,9 +39,9 @@ export async function authenticateStaffCredentials(
     where: { email: parsedEmail.data },
     select: {
       id: true,
+      supabaseAuthUserId: true,
       name: true,
       email: true,
-      passwordHash: true,
       role: true,
       isActive: true,
     },
@@ -47,11 +51,24 @@ export async function authenticateStaffCredentials(
     throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
   }
 
-  const isPasswordValid = await verifyPassword(
-    user.passwordHash,
+  if (user.supabaseAuthUserId === null) {
+    // Unlinked accounts fail closed: never fall back to Argon2, auto-link, or create a Supabase user.
+    throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
+  }
+
+  const verified = await verifyPasswordWithSupabase(
+    user.email,
     plainTextPassword,
+    supabaseOptions,
   );
-  if (!isPasswordValid) {
+  if (!verified) {
+    throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
+  }
+
+  if (verified.supabaseAuthUserId !== user.supabaseAuthUserId) {
+    console.warn(
+      `[auth] Supabase identity mismatch detected for staff userId=${user.id}.`,
+    );
     throw new AppError(INVALID_CREDENTIALS_MESSAGE, "UNAUTHORIZED", 401);
   }
 

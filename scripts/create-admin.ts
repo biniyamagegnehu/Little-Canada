@@ -4,7 +4,11 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { z } from "zod";
 import { PrismaClient } from "@/generated/prisma/client";
-import { hashPassword } from "@/features/auth/password";
+import {
+  createSupabaseAuthUser,
+  deleteSupabaseAuthUser,
+  updateSupabaseAuthUser,
+} from "@/features/auth/supabase-auth";
 import { emailSchema, passwordSchema } from "@/features/auth/schemas";
 import { getRequiredDatabaseUrl } from "@/lib/config/env";
 
@@ -20,14 +24,17 @@ interface AdminInput {
   email?: string;
   password?: string;
   name?: string;
+  execute: boolean;
   help: boolean;
 }
 
 function printUsage(): void {
   console.log(`Usage:
-  npm run db:create-admin -- --email <email> --password <password> [--name <name>]
-  npm run db:create-admin -- <email> <password> [name]
-  npm run db:create-admin   (interactive prompt)
+  npm run db:create-admin -- --email <email> --password <password> [--name <name>] [--execute]
+  npm run db:create-admin -- <email> <password> [name] [--execute]
+
+By default this script runs in DRY-RUN mode (zero Supabase Auth calls and zero PostgreSQL writes).
+Pass --execute explicitly to create a new Supabase Auth-backed ADMIN account or update an existing linked ADMIN account.
 
 Environment fallbacks:
   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME`);
@@ -38,6 +45,7 @@ function parseCliArgs(argv: string[]): AdminInput {
     email: process.env.ADMIN_EMAIL || undefined,
     password: process.env.ADMIN_PASSWORD || undefined,
     name: process.env.ADMIN_NAME || undefined,
+    execute: false,
     help: false,
   };
   const positional: string[] = [];
@@ -48,6 +56,11 @@ function parseCliArgs(argv: string[]): AdminInput {
     if (arg === "--help" || arg === "-h") {
       result.help = true;
       return result;
+    }
+
+    if (arg === "--execute") {
+      result.execute = true;
+      continue;
     }
 
     if (arg === "--email" || arg === "-e") {
@@ -135,38 +148,119 @@ async function main() {
   try {
     const existing = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, name: true },
-    });
-
-    const passwordHash = await hashPassword(password);
-    const resolvedName = explicitName ?? existing?.name ?? DEFAULT_ADMIN_NAME;
-
-    const user = await prisma.user.upsert({
-      where: { email },
-      update: {
-        name: resolvedName,
-        passwordHash,
-        role: "ADMIN",
-        isActive: true,
-      },
-      create: {
-        name: resolvedName,
-        email,
-        passwordHash,
-        role: "ADMIN",
-        isActive: true,
-      },
       select: {
         id: true,
         name: true,
-        email: true,
         role: true,
         isActive: true,
+        supabaseAuthUserId: true,
       },
     });
 
-    const action = existing ? "Updated" : "Created";
-    console.log(`${action} admin user:`, user);
+    if (existing && existing.role !== "ADMIN") {
+      throw new Error(
+        `Account ${email} already exists with role ${existing.role}. Refusing to escalate a non-ADMIN account.`,
+      );
+    }
+
+    if (existing && !existing.supabaseAuthUserId) {
+      throw new Error(
+        `Account ${email} is unlinked (missing supabaseAuthUserId). Migrate it via scripts/migrate-staff-to-supabase.ts before updating.`,
+      );
+    }
+
+    const resolvedName = explicitName ?? existing?.name ?? DEFAULT_ADMIN_NAME;
+
+    if (!cli.execute) {
+      const plannedAction = existing ? "update linked ADMIN" : "create new Supabase Auth-backed ADMIN";
+      console.log(
+        `[DRY-RUN] Would ${plannedAction} (${email}, name="${resolvedName}"). Re-run with --execute to apply.`,
+      );
+      return;
+    }
+
+    if (existing && existing.supabaseAuthUserId) {
+      await updateSupabaseAuthUser(existing.supabaseAuthUserId, {
+        password,
+        emailConfirm: true,
+      });
+
+      const updated = await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          name: resolvedName,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          userId: updated.id,
+          action: "ADMIN_BOOTSTRAP_UPDATED",
+          entityType: "User",
+          entityId: updated.id,
+          metadata: { email: updated.email },
+        },
+      });
+
+      console.log("Updated linked admin user:", updated);
+      return;
+    }
+
+    // Create identity in Supabase Auth first; never fabricate a legacy Argon2 hash.
+    const supabaseUser = await createSupabaseAuthUser({
+      email,
+      password,
+      emailConfirm: true,
+    });
+
+    try {
+      const created = await prisma.user.create({
+        data: {
+          supabaseAuthUserId: supabaseUser.supabaseAuthUserId,
+          name: resolvedName,
+          email,
+          passwordHash: null,
+          role: "ADMIN",
+          isActive: true,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          userId: created.id,
+          action: "ADMIN_BOOTSTRAP_CREATED",
+          entityType: "User",
+          entityId: created.id,
+          metadata: { email: created.email },
+        },
+      });
+
+      console.log("Created admin user:", created);
+    } catch (error) {
+      try {
+        await deleteSupabaseAuthUser(supabaseUser.supabaseAuthUserId);
+      } catch {
+        console.warn(
+          `[create-admin] Compensating delete failed for supabaseAuthUserId=${supabaseUser.supabaseAuthUserId}. Manual cleanup required.`,
+        );
+      }
+      throw error;
+    }
   } finally {
     await prisma.$disconnect();
     await pool.end();

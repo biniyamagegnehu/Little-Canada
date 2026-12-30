@@ -48,7 +48,6 @@
     "@getbrevo/brevo": "^6.5.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "argon2": "^0.45.2",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",

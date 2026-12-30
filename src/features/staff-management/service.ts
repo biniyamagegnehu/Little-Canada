@@ -2,8 +2,14 @@ import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { AppError } from "@/lib/errors/app-error";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { hashPassword } from "@/features/auth/password";
 import { revokeAllUserSessions } from "@/features/auth/session";
+import {
+  createSupabaseAuthUser,
+  deleteSupabaseAuthUser,
+  setSupabaseAuthBanStatus,
+  updateSupabaseAuthUser,
+  type SupabaseAuthRequestOptions,
+} from "@/features/auth/supabase-auth";
 import type {
   CreateStaffInput,
   ListStaffQueryInput,
@@ -23,6 +29,11 @@ const STAFF_SELECT = {
   isActive: true,
   createdAt: true,
   updatedAt: true,
+} as const;
+
+const STAFF_INTERNAL_SELECT = {
+  ...STAFF_SELECT,
+  supabaseAuthUserId: true,
 } as const;
 
 const MANAGEABLE_ROLES: ManageableStaffRole[] = ["STAFF", "KITCHEN"];
@@ -62,7 +73,7 @@ async function getManageableUserOrThrow(
 ) {
   const user = await prismaClient.user.findUnique({
     where: { id },
-    select: STAFF_SELECT,
+    select: STAFF_INTERNAL_SELECT,
   });
 
   if (!user) {
@@ -168,6 +179,7 @@ export async function createAdminStaff(
   input: CreateStaffInput,
   actorUserId: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<AdminStaffMemberDto> {
   const existing = await prismaClient.user.findUnique({
     where: { email: input.email },
@@ -182,14 +194,23 @@ export async function createAdminStaff(
     );
   }
 
-  const passwordHash = await hashPassword(input.password);
+  // Create identity in Supabase Auth first; do NOT fabricate a fake Argon2 hash.
+  const supabaseUser = await createSupabaseAuthUser(
+    {
+      email: input.email,
+      password: input.password,
+      emailConfirm: true,
+    },
+    supabaseOptions,
+  );
 
   try {
     const created = await prismaClient.user.create({
       data: {
+        supabaseAuthUserId: supabaseUser.supabaseAuthUserId,
         name: input.name,
         email: input.email,
-        passwordHash,
+        passwordHash: null,
         role: input.role,
         isActive: true,
       },
@@ -208,6 +229,18 @@ export async function createAdminStaff(
 
     return toStaffDto(created);
   } catch (error) {
+    // Compensating delete so orphaned Supabase Auth identities are avoided.
+    try {
+      await deleteSupabaseAuthUser(
+        supabaseUser.supabaseAuthUserId,
+        supabaseOptions,
+      );
+    } catch {
+      console.warn(
+        `[staff-management] Compensating delete failed for supabaseAuthUserId=${supabaseUser.supabaseAuthUserId}. Manual cleanup required.`,
+      );
+    }
+
     if (isUniqueConstraintError(error)) {
       throw new AppError(
         "An account with this email address already exists.",
@@ -224,10 +257,13 @@ export async function updateAdminStaff(
   input: UpdateStaffInput,
   actorUserId: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<AdminStaffMemberDto> {
   const current = await getManageableUserOrThrow(id, prismaClient);
+  const emailChanged =
+    input.email !== undefined && input.email !== current.email;
 
-  if (input.email !== undefined && input.email !== current.email) {
+  if (emailChanged) {
     const conflict = await prismaClient.user.findUnique({
       where: { email: input.email },
       select: { id: true },
@@ -243,6 +279,18 @@ export async function updateAdminStaff(
 
   const roleChanged =
     input.role !== undefined && input.role !== current.role;
+
+  // Sync email to Supabase Auth only for linked accounts when email actually changes.
+  // Role-only changes stay strictly in PostgreSQL (no Supabase call needed).
+  const syncedSupabaseEmail =
+    emailChanged && current.supabaseAuthUserId !== null;
+  if (syncedSupabaseEmail) {
+    await updateSupabaseAuthUser(
+      current.supabaseAuthUserId!,
+      { email: input.email, emailConfirm: true },
+      supabaseOptions,
+    );
+  }
 
   try {
     const updated = await prismaClient.user.update({
@@ -276,6 +324,20 @@ export async function updateAdminStaff(
 
     return toStaffDto(updated);
   } catch (error) {
+    if (syncedSupabaseEmail) {
+      try {
+        await updateSupabaseAuthUser(
+          current.supabaseAuthUserId!,
+          { email: current.email, emailConfirm: true },
+          supabaseOptions,
+        );
+      } catch {
+        console.warn(
+          `[staff-management] Compensating email restore failed for userId=${id} supabaseAuthUserId=${current.supabaseAuthUserId}. Manual reconciliation required.`,
+        );
+      }
+    }
+
     if (isUniqueConstraintError(error)) {
       throw new AppError(
         "An account with this email address already exists.",
@@ -292,6 +354,7 @@ export async function setAdminStaffStatus(
   isActive: boolean,
   actorUserId: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<{ staff: AdminStaffMemberDto; revokedSessions: number }> {
   if (id === actorUserId && !isActive) {
     throw new AppError(
@@ -301,27 +364,93 @@ export async function setAdminStaffStatus(
     );
   }
 
-  await getManageableUserOrThrow(id, prismaClient);
+  const current = await getManageableUserOrThrow(id, prismaClient);
 
+  // Reactivation ordering (fail-closed): for linked accounts, unban in Supabase
+  // FIRST and require confirmed success BEFORE setting PostgreSQL isActive=true.
+  if (isActive) {
+    let supabaseUnbanned = false;
+    if (current.supabaseAuthUserId !== null) {
+      await setSupabaseAuthBanStatus(
+        current.supabaseAuthUserId,
+        false,
+        supabaseOptions,
+      );
+      supabaseUnbanned = true;
+    }
+
+    let updated;
+    try {
+      updated = await prismaClient.user.update({
+        where: { id },
+        data: { isActive: true },
+        select: STAFF_SELECT,
+      });
+    } catch (error) {
+      if (supabaseUnbanned) {
+        console.warn(
+          `[staff-management] Supabase unban succeeded but PostgreSQL reactivation failed for userId=${id} supabaseAuthUserId=${current.supabaseAuthUserId}. Retry reactivation to reconcile.`,
+        );
+      }
+      throw error;
+    }
+
+    await prismaClient.auditLog.create({
+      data: {
+        userId: actorUserId,
+        action: "STAFF_ACCOUNT_ACTIVATED",
+        entityType: "User",
+        entityId: updated.id,
+        metadata: {
+          email: updated.email,
+          revokedSessions: 0,
+          ...(current.supabaseAuthUserId !== null
+            ? { supabaseSyncOk: true }
+            : {}),
+        },
+      },
+    });
+
+    return { staff: toStaffDto(updated), revokedSessions: 0 };
+  }
+
+  // Deactivation ordering (fail-closed): block in PostgreSQL and revoke all
+  // active sessions FIRST, then attempt Supabase ban synchronization.
   const updated = await prismaClient.user.update({
     where: { id },
-    data: { isActive },
+    data: { isActive: false },
     select: STAFF_SELECT,
   });
 
-  const revokedSessions = !isActive
-    ? await revokeAllUserSessions(id, prismaClient)
-    : 0;
+  const revokedSessions = await revokeAllUserSessions(id, prismaClient);
+
+  let supabaseSyncOk = true;
+  if (current.supabaseAuthUserId !== null) {
+    try {
+      await setSupabaseAuthBanStatus(
+        current.supabaseAuthUserId,
+        true,
+        supabaseOptions,
+      );
+    } catch {
+      supabaseSyncOk = false;
+      console.warn(
+        `[staff-management] Supabase ban sync (ban) failed for userId=${id}.`,
+      );
+    }
+  }
 
   await prismaClient.auditLog.create({
     data: {
       userId: actorUserId,
-      action: isActive
-        ? "STAFF_ACCOUNT_ACTIVATED"
-        : "STAFF_ACCOUNT_DEACTIVATED",
+      action: "STAFF_ACCOUNT_DEACTIVATED",
       entityType: "User",
       entityId: updated.id,
-      metadata: { email: updated.email, revokedSessions },
+      metadata: {
+        email: updated.email,
+        revokedSessions,
+        ...(current.supabaseAuthUserId !== null ? { supabaseSyncOk } : {}),
+      },
     },
   });
 
@@ -333,15 +462,24 @@ export async function resetAdminStaffPassword(
   newPassword: string,
   actorUserId: string,
   prismaClient: PrismaClient = getPrismaClient(),
+  supabaseOptions?: SupabaseAuthRequestOptions,
 ): Promise<{ staff: AdminStaffMemberDto; revokedSessions: number }> {
   const existing = await getManageableUserOrThrow(id, prismaClient);
-  const passwordHash = await hashPassword(newPassword);
 
-  const updated = await prismaClient.user.update({
-    where: { id },
-    data: { passwordHash },
-    select: STAFF_SELECT,
-  });
+  if (existing.supabaseAuthUserId === null) {
+    throw new AppError(
+      "This staff account is not linked to the authentication provider.",
+      "CONFLICT",
+      409,
+    );
+  }
+
+  await updateSupabaseAuthUser(
+    existing.supabaseAuthUserId,
+    { password: newPassword },
+    supabaseOptions,
+  );
+  const updated = existing;
 
   const revokedSessions = await revokeAllUserSessions(id, prismaClient);
 
